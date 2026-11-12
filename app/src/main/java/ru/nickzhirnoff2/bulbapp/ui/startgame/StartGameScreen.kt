@@ -1,0 +1,493 @@
+package ru.nickzhirnoff2.bulbapp.ui.startgame
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import ru.nickzhirnoff2.bulbapp.R
+import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
+import ru.nickzhirnoff2.bulbapp.data.api.ApiError
+import ru.nickzhirnoff2.bulbapp.models.CardType
+import ru.nickzhirnoff2.bulbapp.models.TruthOrDareBatch
+import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
+import ru.nickzhirnoff2.bulbapp.ui.components.CroppedImage
+import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
+import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
+import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
+import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
+import ru.nickzhirnoff2.bulbapp.ui.theme.BackgroundButCateg
+import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
+import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
+import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
+import ru.nickzhirnoff2.bulbapp.ui.theme.Type
+
+/**
+ * "Choose mode": the example deck, the Safe/Wild filter, the Truth/Dare rows
+ * and the Touch/Spin tiles. `start` asks the backend to assemble the deck.
+ */
+@Composable
+fun StartGameScreen(
+    env: AppEnvironment,
+    onClose: () -> Unit,
+    onGameStarted: (SelectedSpinTouch, TruthOrDareBatch) -> Unit,
+) {
+    var selectedTypes by remember { mutableStateOf(setOf<CardType>()) }
+    var safety by remember { mutableStateOf(SafetyMode.SAFE) }
+    var mode by remember { mutableStateOf(SelectedSpinTouch.TOUCH) }
+    var isStarting by rememberSaveable { mutableStateOf(false) }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun startGame() {
+        if (selectedTypes.isEmpty() || isStarting) return
+        isStarting = true
+        scope.launch {
+            try {
+                // Both rows — a mixed deck (the backend expects type null),
+                // one row — only its own type.
+                val batch = env.truthOrDareService.startSession(
+                    type = if (selectedTypes.size == 1) selectedTypes.first() else null,
+                    intensities = safety.intensities,
+                )
+                if (batch.cards.isEmpty()) {
+                    batch.sessionId?.let { id ->
+                        runCatching { env.truthOrDareService.endSession(id) }
+                    }
+                    errorMessage = "There are no cards for these settings yet. " +
+                        "Try other ones or add your own in Profile → My cards."
+                } else {
+                    onGameStarted(mode, batch)
+                }
+            } catch (e: ApiError) {
+                errorMessage = e.displayMessage
+            } catch (e: Exception) {
+                errorMessage = "Something went wrong. Please try again."
+            }
+            isStarting = false
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(BackMain)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+    ) {
+        Column(Modifier.padding(horizontal = 30.dp)) {
+            Header("Choose mode", onClose = onClose, modifier = Modifier.padding(top = 13.dp))
+
+            ExampleCardsView(Modifier.padding(top = 49.dp))
+
+            Spacer(Modifier.height(32.dp))
+
+            SafetyModeView(selection = safety, onSelect = { safety = it })
+
+            TruthDareView(
+                selectedTypes = selectedTypes,
+                onToggle = { type ->
+                    selectedTypes = if (type in selectedTypes) selectedTypes - type else selectedTypes + type
+                },
+                modifier = Modifier.padding(top = 23.dp),
+            )
+
+            TouchSpinView(
+                selected = mode,
+                onSelect = { mode = it },
+                modifier = Modifier.padding(top = 18.dp),
+            )
+
+            BulbButton(
+                title = "start",
+                enabled = selectedTypes.isNotEmpty(),
+                isLoading = isStarting,
+                height = 52.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 22.dp, bottom = 4.dp),
+                onClick = { startGame() },
+            )
+        }
+    }
+
+    if (errorMessage != null) {
+        AlertDialog(
+            onDismissRequest = { errorMessage = null },
+            title = { Text("Can't start the game") },
+            text = { Text(errorMessage.orEmpty()) },
+            confirmButton = {
+                TextButton(onClick = { errorMessage = null }) { Text("OK") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun Header(title: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(44.dp)
+    ) {
+        Text(
+            title,
+            style = Type.sectionHeader,
+            color = TextPrimary,
+            modifier = Modifier.align(Alignment.Center),
+        )
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .size(44.dp)
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painterResource(R.drawable.ic_close),
+                contentDescription = "Close",
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                    TextPrimary.copy(alpha = 0.7f)
+                ),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** The fixed example deck peeking above the settings. */
+@Composable
+private fun ExampleCardsView(modifier: Modifier = Modifier) {
+    val cardFill = Color(250, 255, 242)
+    val greenGlow = Color(171, 215, 60)
+
+    Box(modifier) {
+        // The second card of the deck peeks out from under the first one.
+        Column(
+            Modifier
+                .padding(horizontal = 8.dp)
+                .padding(top = 2.dp)
+        ) {
+            ExampleCard(
+                text = "Dance the Trump dance without music for 30 seconds " +
+                    "and then imitate his manner of speaking in the next round.",
+                fontSize = 17.sp,
+                border = StartAccent.copy(alpha = 0.8f),
+                glowColor = StartAccent.copy(alpha = 0.4f),
+                fixedHeight = 106.dp,
+            )
+        }
+        ExampleCard(
+            text = "Why are pyramids that shape — is it to stop homeless people sleeping on them?",
+            fontSize = 18.sp,
+            border = Color.Black.copy(alpha = 0.6f),
+            glowColor = greenGlow,
+        )
+    }
+}
+
+@Composable
+private fun ExampleCard(
+    text: String,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    border: Color,
+    glowColor: Color,
+    fixedHeight: androidx.compose.ui.unit.Dp? = null,
+) {
+    val shape = RoundedCornerShape(32.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(if (fixedHeight != null) Modifier.height(fixedHeight) else Modifier)
+            .softDropShadow(cornerRadius = 32.dp)
+            .clip(shape)
+            .background(cardFillFor(border))
+            .glossyInnerShadows(cornerRadius = 32.dp, depth = 4.dp)
+            .border(2.dp, border, shape)
+    ) {
+        Text(
+            text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Medium,
+            lineHeight = 21.sp,
+            color = Color.Black.copy(alpha = 0.9f),
+            modifier = Modifier
+                .padding(start = 20.dp, end = 21.dp, top = 19.dp, bottom = 21.dp),
+        )
+    }
+}
+
+// The fill matches the design: an almost-white greenish card stock.
+private fun cardFillFor(border: Color): Color = Color(250, 255, 242)
+
+/** Safe / Wild pills. */
+@Composable
+private fun SafetyModeView(selection: SafetyMode, onSelect: (SafetyMode) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+        SafetyPill("Safe", selection == SafetyMode.SAFE, Modifier.weight(1f)) { onSelect(SafetyMode.SAFE) }
+        SafetyPill("Wild", selection == SafetyMode.WILD, Modifier.weight(1f)) { onSelect(SafetyMode.WILD) }
+    }
+}
+
+@Composable
+private fun SafetyPill(title: String, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
+    val fill by animateColorAsState(
+        targetValue = if (isSelected) Color(0xFFEFEFEF) else BackgroundButCateg,
+        animationSpec = tween(200),
+        label = "safetyFill",
+    )
+    Box(
+        modifier
+            .height(60.dp)
+            .optionBackground(
+                fill = fill,
+                cornerRadius = 32.dp,
+                glow = if (isSelected) OptionGlow.Soft else OptionGlow.None,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onSelect,
+            ),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Text(
+            title,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Medium,
+            color = TextPrimary,
+            modifier = Modifier.padding(top = 19.dp),
+        )
+    }
+}
+
+/** Truth / Dare rows; each row toggles independently. */
+@Composable
+private fun TruthDareView(
+    selectedTypes: Set<CardType>,
+    onToggle: (CardType) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(32.dp)
+    Column(
+        modifier
+            .softDropShadow(cornerRadius = 32.dp, alpha = 0.1f, offsetY = 2.dp, blur = 4.dp)
+            .clip(shape)
+            .background(BackgroundButCateg)
+            .glossyInnerShadows(cornerRadius = 32.dp)
+    ) {
+        TruthDareRow(
+            type = CardType.TRUTH,
+            title = "Truth",
+            isSelected = CardType.TRUTH in selectedTypes,
+            onToggle = onToggle,
+            topRounded = true,
+        ) {
+            CroppedImage(
+                res = R.drawable.start_lips,
+                frameWidth = 76.dp, frameHeight = 52.dp,
+                imageX = (-65.44).dp, imageY = (-71.17).dp,
+                imageWidth = 206.89.dp, imageHeight = 195.40.dp,
+            )
+        }
+
+        // The divider sits right under the Truth row.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(Color.Black.copy(alpha = 0.5f))
+        )
+
+        TruthDareRow(
+            type = CardType.DARE,
+            title = "Dare",
+            isSelected = CardType.DARE in selectedTypes,
+            onToggle = onToggle,
+            topRounded = false,
+        ) {
+            CroppedImage(
+                res = R.drawable.start_eye,
+                frameWidth = 76.dp, frameHeight = 56.dp,
+                imageX = (-58.07).dp, imageY = (-61.28).dp,
+                imageWidth = 192.14.dp, imageHeight = 180.68.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TruthDareRow(
+    type: CardType,
+    title: String,
+    isSelected: Boolean,
+    onToggle: (CardType) -> Unit,
+    topRounded: Boolean,
+    icon: @Composable () -> Unit,
+) {
+    val rowShape = if (topRounded) {
+        RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    } else {
+        RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
+    }
+    val glowAlpha by animateColorAsState(
+        targetValue = if (isSelected) Color.White else Color.Transparent,
+        animationSpec = tween(200),
+        label = "rowGlow",
+    )
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(80.dp)
+            .clip(rowShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onToggle(type) }
+    ) {
+        if (isSelected) {
+            // Soft purple inset glow of the selected row.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .optionBackground(
+                        fill = Color.Transparent,
+                        cornerRadius = 32.dp,
+                        glow = OptionGlow.Soft,
+                    )
+            )
+        }
+        Box(Modifier.offset(x = 19.dp, y = if (topRounded) 15.dp else 12.dp)) { icon() }
+        Text(
+            title,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Medium,
+            color = TextPrimary,
+            modifier = Modifier.offset(
+                x = (if (topRounded) 117 else 120).dp,
+                y = (if (topRounded) 30 else 28).dp,
+            ),
+        )
+    }
+}
+
+/** Touch / Spin tiles. */
+@Composable
+private fun TouchSpinView(selected: SelectedSpinTouch, onSelect: (SelectedSpinTouch) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+        ModeTile(SelectedSpinTouch.TOUCH, selected == SelectedSpinTouch.TOUCH, Modifier.weight(1f)) { onSelect(SelectedSpinTouch.TOUCH) }
+        ModeTile(SelectedSpinTouch.SPIN, selected == SelectedSpinTouch.SPIN, Modifier.weight(1f)) { onSelect(SelectedSpinTouch.SPIN) }
+    }
+}
+
+@Composable
+private fun ModeTile(option: SelectedSpinTouch, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
+    var tileSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    // Artwork positions are taken from a 160pt reference tile — scale in dp.
+    val scale = with(density) {
+        if (tileSize.width > 0) tileSize.width.toDp().value / 160f else 1f
+    }
+
+    Box(
+        modifier
+            .aspectRatio(1f)
+            .optionBackground(
+                fill = BackgroundButCateg,
+                cornerRadius = 32.dp,
+                glow = if (isSelected) OptionGlow.Strong else OptionGlow.None,
+            )
+            .onSizeChanged { tileSize = it }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onSelect,
+            )
+    ) {
+        Box(Modifier.matchParentSize()) {
+            if (option == SelectedSpinTouch.TOUCH) {
+                CroppedImage(
+                    res = R.drawable.start_hand_shadow,
+                    frameWidth = 29.dp * scale, frameHeight = 8.dp * scale,
+                    imageX = (-22).dp * scale, imageY = (-50.23).dp * scale,
+                    imageWidth = 75.dp * scale, imageHeight = 70.45.dp * scale,
+                    modifier = Modifier.offset(x = 48.dp * scale, y = 105.dp * scale),
+                )
+                CroppedImage(
+                    res = R.drawable.start_hand,
+                    frameWidth = 101.dp * scale, frameHeight = 76.dp * scale,
+                    imageX = (-41).dp * scale, imageY = (-14).dp * scale,
+                    imageWidth = 141.58.dp * scale, imageHeight = 133.dp * scale,
+                    modifier = Modifier.offset(x = 59.dp * scale, y = 24.dp * scale),
+                )
+            } else {
+                Image(
+                    painterResource(R.drawable.start_bottle),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier
+                        .offset(
+                            x = (75.45f * scale - 146.977f * scale / 2f).dp,
+                            y = (79.95f * scale - 138.069f * scale / 2f).dp,
+                        )
+                        .size(146.977.dp * scale, 138.069.dp * scale)
+                        .graphicsLayer { rotationZ = -7.43f },
+                )
+            }
+
+            Text(
+                option.title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextPrimary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = 125.dp * scale),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
+}
