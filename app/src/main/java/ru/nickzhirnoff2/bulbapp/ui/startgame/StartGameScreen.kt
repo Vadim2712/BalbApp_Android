@@ -51,7 +51,7 @@ import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
 import ru.nickzhirnoff2.bulbapp.data.api.ApiError
 import ru.nickzhirnoff2.bulbapp.models.CardType
-import ru.nickzhirnoff2.bulbapp.models.TruthOrDareBatch
+import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.components.CroppedImage
 import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
@@ -72,7 +72,7 @@ import ru.nickzhirnoff2.bulbapp.ui.theme.Type
 fun StartGameScreen(
     env: AppEnvironment,
     onClose: () -> Unit,
-    onGameStarted: (SelectedSpinTouch, TruthOrDareBatch) -> Unit,
+    onGameStarted: (SelectedSpinTouch, ChallengeDeck) -> Unit,
 ) {
     var selectedTypes by remember { mutableStateOf(setOf<CardType>()) }
     var safety by remember { mutableStateOf(SafetyMode.SAFE) }
@@ -99,7 +99,7 @@ fun StartGameScreen(
                     errorMessage = "There are no cards for these settings yet. " +
                         "Try other ones or add your own in Profile → My cards."
                 } else {
-                    onGameStarted(mode, batch)
+                    onGameStarted(mode, ChallengeDeck(batch, env.truthOrDareService, scope))
                 }
             } catch (e: ApiError) {
                 errorMessage = e.displayMessage

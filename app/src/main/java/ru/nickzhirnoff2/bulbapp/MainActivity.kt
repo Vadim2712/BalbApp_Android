@@ -30,7 +30,11 @@ import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
 import ru.nickzhirnoff2.bulbapp.ui.auth.AuthFlowScreen
 import ru.nickzhirnoff2.bulbapp.ui.login.LoginScreen
+import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
+import ru.nickzhirnoff2.bulbapp.ui.game.SpinGameScreen
+import ru.nickzhirnoff2.bulbapp.ui.game.TouchGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.main.MainScreen
+import ru.nickzhirnoff2.bulbapp.ui.startgame.SelectedSpinTouch
 import ru.nickzhirnoff2.bulbapp.ui.startgame.StartGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
 import ru.nickzhirnoff2.bulbapp.ui.theme.BulbTheme
@@ -80,6 +84,10 @@ private fun AppRoot(
     val isAuthenticated by environment.session.isAuthenticated.collectAsState()
     var authFlowVisible by remember { mutableStateOf(false) }
     var startGameVisible by remember { mutableStateOf(false) }
+    var runningGame by remember { mutableStateOf<Pair<SelectedSpinTouch, ChallengeDeck>?>(null) }
+    // The exit animation keeps composing the overlay after the state clears.
+    var lastGame by remember { mutableStateOf<Pair<SelectedSpinTouch, ChallengeDeck>?>(null) }
+    if (runningGame != null) lastGame = runningGame
 
     // Signing in from the flow swaps the root; make sure the overlay is gone.
     LaunchedEffect(isAuthenticated) {
@@ -106,10 +114,28 @@ private fun AppRoot(
                     StartGameScreen(
                         env = environment,
                         onClose = { startGameVisible = false },
-                        onGameStarted = { mode, deck ->
-                            // Wired to the game screens once they land.
-                        },
+                        onGameStarted = { mode, deck -> runningGame = mode to deck },
                     )
+                }
+                AnimatedVisibility(
+                    visible = runningGame != null,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                    label = "runningGame",
+                ) {
+                    val game = lastGame
+                    if (game != null) {
+                        when (game.first) {
+                            SelectedSpinTouch.SPIN -> SpinGameScreen(
+                                deck = game.second,
+                                onDismiss = { runningGame = null },
+                            )
+                            else -> TouchGameScreen(
+                                deck = game.second,
+                                onDismiss = { runningGame = null },
+                            )
+                        }
+                    }
                 }
             }
         } else {

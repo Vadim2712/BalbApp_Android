@@ -19,12 +19,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** A blob of the gooey layer: a circle or a top-rounded panel. */
+/** A blob of the gooey layer: a circle or a rounded panel. */
 sealed interface GooeyShape {
     data class Circle(val center: Offset, val radius: Float) : GooeyShape
 
     /** Rounded rect whose bottom corners are square (the login button panel). */
     data class TopRoundedPanel(val rect: Rect, val cornerRadius: Float) : GooeyShape
+
+    /** Fully rounded rect (the game header and attachment anchors). */
+    data class RoundedPanel(val rect: Rect, val cornerRadius: Float) : GooeyShape
 }
 
 /**
@@ -89,6 +92,13 @@ fun GooeyLayer(
                     // Square off the bottom corners of the panel.
                     bufferCanvas.drawRect(
                         rect.left, rect.bottom - r, rect.right, rect.bottom, blurPaint
+                    )
+                }
+                is GooeyShape.RoundedPanel -> {
+                    val r = shape.cornerRadius
+                    val rect = shape.rect
+                    bufferCanvas.drawRoundRect(
+                        rect.left, rect.top, rect.right, rect.bottom, r, r, blurPaint
                     )
                 }
             }
