@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,7 +109,7 @@ fun LoginScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TypingHeader(Modifier.padding(top = 80.dp).fillMaxWidth())
             Spacer(Modifier.weight(1f))
 
@@ -138,6 +139,7 @@ fun LoginScreen(
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
+                    .statusBarsPadding()
                     .padding(top = 40.dp, end = 16.dp)
                     .clickable(onClick = onToggleMock)
                     .background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
