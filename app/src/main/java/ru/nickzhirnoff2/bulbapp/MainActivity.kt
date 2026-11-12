@@ -4,6 +4,34 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ru.nickzhirnoff2.bulbapp.core.haptics.Haptics
+import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
+import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
+import ru.nickzhirnoff2.bulbapp.ui.auth.AuthFlowScreen
+import ru.nickzhirnoff2.bulbapp.ui.login.LoginScreen
+import ru.nickzhirnoff2.bulbapp.ui.main.MainScreen
+import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
 import ru.nickzhirnoff2.bulbapp.ui.theme.BulbTheme
 
 class MainActivity : ComponentActivity() {
@@ -12,7 +40,76 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BulbTheme {
-                // Placeholder root, replaced by the app navigation once screens land.
+                val scope = rememberCoroutineScope()
+                var useMockBackend by rememberSaveable { mutableStateOf(true) }
+                val environment = remember(useMockBackend) {
+                    if (useMockBackend) {
+                        AppEnvironment.mock(applicationContext, scope)
+                    } else {
+                        AppEnvironment.live(applicationContext, scope)
+                    }
+                }
+
+                val haptics = remember { Haptics(applicationContext) }
+                CompositionLocalProvider(LocalHaptics provides haptics) {
+                    AppRoot(environment, useMockBackend, onToggleMock = { useMockBackend = !useMockBackend })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppRoot(
+    environment: AppEnvironment,
+    useMockBackend: Boolean,
+    onToggleMock: () -> Unit,
+) {
+    var isRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(environment) {
+        environment.session.restore()
+        isRestored = true
+    }
+
+    if (!isRestored) {
+        Box(Modifier.fillMaxSize().background(BackMain))
+        return
+    }
+
+    val isAuthenticated by environment.session.isAuthenticated.collectAsState()
+    var authFlowVisible by remember { mutableStateOf(false) }
+
+    // Signing in from the flow swaps the root; make sure the overlay is gone.
+    LaunchedEffect(isAuthenticated) {
+        if (isAuthenticated) authFlowVisible = false
+    }
+
+    Crossfade(
+        targetState = isAuthenticated,
+        animationSpec = androidx.compose.animation.core.tween(300),
+        label = "root",
+    ) { authenticated ->
+        if (authenticated) {
+            MainScreen(environment)
+        } else {
+            Box(Modifier.fillMaxSize()) {
+                LoginScreen(
+                    onOpenAuthFlow = { authFlowVisible = true },
+                    isDebug = BuildConfig.DEBUG,
+                    useMockBackend = useMockBackend,
+                    onToggleMock = onToggleMock,
+                )
+                AnimatedVisibility(
+                    visible = authFlowVisible,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                    label = "authFlow",
+                ) {
+                    AuthFlowScreen(
+                        env = environment,
+                        onClose = { authFlowVisible = false },
+                    )
+                }
             }
         }
     }
