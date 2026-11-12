@@ -34,6 +34,8 @@ import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.game.SpinGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.TestGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.TouchGameScreen
+import ru.nickzhirnoff2.bulbapp.ui.mycards.MyCardsScreen
+import ru.nickzhirnoff2.bulbapp.ui.profile.ProfileScreen
 import ru.nickzhirnoff2.bulbapp.ui.main.MainScreen
 import ru.nickzhirnoff2.bulbapp.ui.startgame.SelectedSpinTouch
 import ru.nickzhirnoff2.bulbapp.ui.startgame.StartGameScreen
@@ -92,6 +94,8 @@ private fun AppRoot(
     var testGameVisible by remember { mutableStateOf(false) }
     var lastTestGameVisible by remember { mutableStateOf(false) }
     if (testGameVisible) lastTestGameVisible = true
+    var profileVisible by remember { mutableStateOf(false) }
+    var myCardsVisible by remember { mutableStateOf(false) }
 
     // Signing in from the flow swaps the root; make sure the overlay is gone.
     LaunchedEffect(isAuthenticated) {
@@ -109,7 +113,31 @@ private fun AppRoot(
                     env = environment,
                     onOpenTruthOrDare = { startGameVisible = true },
                     onOpenTests = { testGameVisible = true },
+                    onOpenProfile = { profileVisible = true },
                 )
+                AnimatedVisibility(
+                    visible = profileVisible,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                    label = "profile",
+                ) {
+                    ProfileScreen(
+                        env = environment,
+                        onClose = { profileVisible = false },
+                        onOpenMyCards = { myCardsVisible = true },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = myCardsVisible,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                    label = "myCards",
+                ) {
+                    MyCardsScreen(
+                        service = environment.truthOrDareService,
+                        onClose = { myCardsVisible = false },
+                    )
+                }
                 AnimatedVisibility(
                     visible = startGameVisible,
                     enter = slideInVertically { it } + fadeIn(),
