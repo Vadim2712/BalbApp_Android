@@ -32,6 +32,7 @@ import ru.nickzhirnoff2.bulbapp.ui.auth.AuthFlowScreen
 import ru.nickzhirnoff2.bulbapp.ui.login.LoginScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.game.SpinGameScreen
+import ru.nickzhirnoff2.bulbapp.ui.game.TestGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.TouchGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.main.MainScreen
 import ru.nickzhirnoff2.bulbapp.ui.startgame.SelectedSpinTouch
@@ -88,6 +89,9 @@ private fun AppRoot(
     // The exit animation keeps composing the overlay after the state clears.
     var lastGame by remember { mutableStateOf<Pair<SelectedSpinTouch, ChallengeDeck>?>(null) }
     if (runningGame != null) lastGame = runningGame
+    var testGameVisible by remember { mutableStateOf(false) }
+    var lastTestGameVisible by remember { mutableStateOf(false) }
+    if (testGameVisible) lastTestGameVisible = true
 
     // Signing in from the flow swaps the root; make sure the overlay is gone.
     LaunchedEffect(isAuthenticated) {
@@ -104,6 +108,7 @@ private fun AppRoot(
                 MainScreen(
                     env = environment,
                     onOpenTruthOrDare = { startGameVisible = true },
+                    onOpenTests = { testGameVisible = true },
                 )
                 AnimatedVisibility(
                     visible = startGameVisible,
@@ -135,6 +140,16 @@ private fun AppRoot(
                                 onDismiss = { runningGame = null },
                             )
                         }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = testGameVisible,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                    label = "testGame",
+                ) {
+                    if (lastTestGameVisible) {
+                        TestGameScreen(onDismiss = { testGameVisible = false })
                     }
                 }
             }

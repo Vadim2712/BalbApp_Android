@@ -1,0 +1,515 @@
+package ru.nickzhirnoff2.bulbapp.ui.game
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import ru.nickzhirnoff2.bulbapp.R
+import ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength
+import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
+import ru.nickzhirnoff2.bulbapp.models.TestQuestion
+import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
+import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
+import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
+import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
+import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
+
+/** Per-question state of the tests game. */
+class TestGameSession(questions: List<TestQuestion>) {
+    var questions by mutableStateOf(questions)
+    var index by mutableStateOf(0)
+    var answers by mutableStateOf(List(questions.size) { Offset.Zero })
+
+    val current: TestQuestion get() = questions[index]
+    val progressText: String get() = "${index + 1}/${questions.size}"
+    val canGoBack: Boolean get() = index > 0
+    val isLast: Boolean get() = index == questions.size - 1
+    val currentAnswer: Offset get() = answers[index]
+
+    fun goBack() {
+        if (canGoBack) index -= 1
+    }
+
+    /** Returns false when the game is over. */
+    fun goNext(): Boolean {
+        if (!isLast) {
+            index += 1
+            return true
+        }
+        return false
+    }
+
+    fun setAnswer(value: Offset) {
+        answers = answers.toMutableList().also { it[index] = value }
+    }
+}
+
+/**
+ * Tests: a statement and the dot field where the answer is the stick position.
+ * Runs on the mock questions until the Tests API exists.
+ */
+@Composable
+fun TestGameScreen(onDismiss: () -> Unit) {
+    val session = remember { TestGameSession(TestQuestion.mocks) }
+
+    Box(Modifier.fillMaxSize().background(BackMain)) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 2.dp)
+                    .padding(horizontal = 20.dp)
+                    .height(44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable(onClick = onDismiss),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_chevron_left),
+                        contentDescription = "Exit",
+                        tint = TextPrimary.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(3.dp))
+                    Text("Exit", fontSize = 16.sp, color = TextPrimary.copy(alpha = 0.7f))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    session.progressText,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextPrimary,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                )
+            }
+
+            androidx.compose.animation.AnimatedContent(
+                targetState = session.current,
+                transitionSpec = {
+                    androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut()
+                },
+                label = "question",
+            ) { question ->
+                Text(
+                    question.text,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 30.sp,
+                    color = TextPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 96.dp)
+                        .padding(horizontal = 16.dp)
+                        .heightIn(min = 118.dp),
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            DotJoystickField(
+                offset = session.currentAnswer,
+                onOffsetChange = session::setAnswer,
+                modifier = Modifier.fillMaxWidth().height(304.dp),
+            )
+
+            Spacer(Modifier.height(41.dp))
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 29.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(30.dp),
+            ) {
+                val canGoBack = session.canGoBack
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .alpha(if (canGoBack) 1f else 0.5f)
+                        .softDropShadow(cornerRadius = 26.dp)
+                        .background(Color.White, RoundedCornerShape(50))
+                        .glossyInnerShadows(cornerRadius = 26.dp, depth = 4.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = canGoBack,
+                        ) { session.goBack() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painterResource(R.drawable.ic_chevron_left),
+                            contentDescription = null,
+                            tint = Color.Black.copy(alpha = 0.51f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            "back",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.Black.copy(alpha = 0.51f),
+                        )
+                    }
+                }
+
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .softDropShadow(cornerRadius = 26.dp, alpha = 0.15f, offsetY = 4.dp, blur = 7.5.dp)
+                        .background(StartAccent, RoundedCornerShape(50))
+                        .glossyInnerShadows(cornerRadius = 26.dp, depth = 4.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            if (!session.goNext()) onDismiss()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (session.isLast) "finish" else "next",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                }
+            }
+        }
+
+        // The white haze under the buttons from the design.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(124.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to BackMain.copy(alpha = 0f),
+                        0.38f to BackMain.copy(alpha = 0.9f),
+                        0.92f to BackMain,
+                    )
+                )
+        )
+    }
+}
+
+private const val TICK_MIN_INTERVAL_MS = 33L
+
+/** Light ticks for the dots newly caught by the stick edge. */
+private class DotTouchHaptics {
+    private var touching = setOf<Int>()
+    private var lastFireAt = 0L
+
+    fun update(haptics: ru.nickzhirnoff2.bulbapp.core.haptics.Haptics, current: Set<Int>) {
+        val entered = current.count { it !in touching }
+        touching = current
+        if (entered == 0) return
+        val now = System.currentTimeMillis()
+        if (now - lastFireAt < TICK_MIN_INTERVAL_MS) return
+        lastFireAt = now
+        val intensity = (0.45f + entered * 0.1f).coerceAtMost(0.8f)
+        haptics.impact(ImpactStrength.LIGHT, intensity)
+    }
+
+    fun reset() {
+        touching = emptySet()
+    }
+}
+
+/**
+ * The dot field: the "hourglass on its side" cloud of dots with the stick in
+ * the middle. The stick moves within the cloud; nearby dots are pulled toward
+ * it while it is dragged, released ones spring back.
+ */
+@Composable
+fun DotJoystickField(
+    offset: Offset,
+    onOffsetChange: (Offset) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val simulation = remember { DotFieldSimulation(density.density) }
+    val tickHaptics = remember { DotTouchHaptics() }
+    val haptics = LocalHaptics.current
+    var fieldSize by remember { mutableStateOf(Size.Zero) }
+    var frameTick by remember { mutableStateOf(0) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    // The simulation advances every display frame.
+    LaunchedEffect(Unit) {
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { nanos ->
+                val dt = if (lastNanos == 0L) 0f
+                else min((nanos - lastNanos) / 1_000_000_000f, 1f / 30f)
+                simulation.step(dt)
+                lastNanos = nanos
+            }
+            frameTick++
+        }
+    }
+
+    LaunchedEffect(fieldSize) {
+        if (fieldSize.width > 0) simulation.configure(fieldSize)
+    }
+
+    Box(
+        modifier.onSizeChanged { fieldSize = Size(it.width.toFloat(), it.height.toFloat()) }
+    ) {
+        // Dots layer.
+        Canvas(Modifier.fillMaxSize()) {
+            frameTick // keep the redraw loop honest
+            val dotColor = Color(173f / 255f, 173f / 255f, 173f / 255f, 0.6f)
+            for (dot in simulation.dots) {
+                val stretch = min(dot.displacement / simulation.maxPull, 1f)
+                drawCircle(
+                    color = dotColor,
+                    radius = simulation.dotDiameterPx * (1f + stretch * 0.45f) / 2f,
+                    center = dot.position,
+                )
+            }
+        }
+
+        val center = Offset(fieldSize.width / 2f, fieldSize.height / 2f)
+        val knobRadiusPx = with(density) { KNOB_DIAMETER.toPx() } / 2f
+        val knobSizeDp = KNOB_DIAMETER
+
+        Box(
+            Modifier
+                .offset {
+                    IntOffset(
+                        (center.x + offset.x - knobRadiusPx).roundToInt(),
+                        (center.y + offset.y - knobRadiusPx).roundToInt(),
+                    )
+                }
+                .size(knobSizeDp)
+                .scale(if (isDragging) 1.06f else 1f)
+                .softDropShadow(cornerRadius = knobSizeDp / 2, alpha = 0.1f, offsetY = 2.dp, blur = 4.05.dp)
+                .background(Color(248, 248, 248), CircleShape)
+                .glossyInnerShadows(cornerRadius = knobSizeDp / 2, depth = 2.dp)
+                .pointerInput(fieldSize) {
+                    // Restarted when the field size lands: `center` is captured
+                    // from the composition where real bounds are known.
+                    var dragStart = Offset.Zero
+                    var dragged = Offset.Zero
+                    detectDragGestures(
+                        onDragStart = { _ ->
+                            dragStart = offset
+                            dragged = Offset.Zero
+                            isDragging = true
+                            simulation.isPulling = true
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            // dragAmount is the per-event delta; accumulate it
+                            // to get the total translation like the reference.
+                            dragged += dragAmount
+                            val proposed = Offset(
+                                center.x + dragStart.x + dragged.x,
+                                center.y + dragStart.y + dragged.y,
+                            )
+                            val clamped = simulation.clampKnob(proposed)
+                            simulation.knob = clamped
+                            onOffsetChange(clamped - center)
+                            tickHaptics.update(haptics, simulation.dotsTouched(clamped))
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            simulation.isPulling = false
+                            tickHaptics.reset()
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                            simulation.isPulling = false
+                            tickHaptics.reset()
+                        },
+                    )
+                }
+        )
+    }
+}
+
+private val KNOB_DIAMETER = 77.dp
+
+/**
+ * Dots on springs. Stepped by the frame loop; plain values, so Compose never
+ * recomposes from the integration itself.
+ */
+class DotFieldSimulation(private val scale: Float) {
+    class Dot(
+        val rest: Offset,
+        var offsetX: Float = 0f,
+        var offsetY: Float = 0f,
+        var velocityX: Float = 0f,
+        var velocityY: Float = 0f,
+    ) {
+        val position: Offset get() = Offset(rest.x + offsetX, rest.y + offsetY)
+        val displacement: Float get() = hypot(offsetX, offsetY)
+    }
+
+    var dots: List<Dot> = emptyList()
+        private set
+
+    var knob = Offset.Zero
+    var isPulling = false
+
+    val maxPull = MAX_PULL_DP * scale
+    val dotDiameterPx = DOT_DIAMETER_DP * scale
+
+    private var fieldSize = Size.Zero
+    private val centerX: Float get() = fieldSize.width / 2f
+    private val centerY: Float get() = fieldSize.height / 2f
+    private val outerDistance: Float get() = fieldSize.width / 2f - EDGE_INSET_DP * scale
+
+    fun configure(size: Size) {
+        if (size == fieldSize || size.width <= 0) return
+        fieldSize = size
+        knob = Offset(centerX, centerY)
+
+        // Columns run edge to edge, one exactly under the stick. The spacing
+        // adapts to the width so the outermost columns hug the screen edges.
+        val columnsPerSide = maxOf(1, (outerDistance / (COLUMN_SPACING_DP * scale)).roundToInt())
+        val spacing = outerDistance / columnsPerSide
+
+        val result = mutableListOf<Dot>()
+        for (column in -columnsPerSide..columnsPerSide) {
+            val dx = column * spacing
+            val halfHeight = halfHeightAt(abs(dx))
+            for (row in 0 until ROWS_PER_COLUMN) {
+                val t = row.toFloat() / (ROWS_PER_COLUMN - 1) * 2f - 1f
+                result += Dot(Offset(centerX + dx, centerY + t * halfHeight))
+            }
+        }
+        dots = result
+    }
+
+    /** Concave cloud: narrow in the middle, flaring out toward the screen edges. */
+    fun halfHeightAt(distance: Float): Float {
+        val t = (distance / maxOf(outerDistance, 1f)).coerceIn(0f, 1f)
+        return INNER_HALF_HEIGHT_DP * scale +
+            (OUTER_HALF_HEIGHT_DP - INNER_HALF_HEIGHT_DP) * scale * t.pow(FLARE_EXPONENT)
+    }
+
+    /** Keeps the stick inside the cloud: fully on screen, ~0.3 diameter beyond the extreme rows. */
+    fun clampKnob(point: Offset): Offset {
+        val radius = KNOB_DIAMETER.value * scale / 2f
+        val maxDx = maxOf(fieldSize.width / 2f - radius - 4f * scale, 0f)
+        val dx = (point.x - centerX).coerceIn(-maxDx, maxDx)
+        val maxDy = maxOf(halfHeightAt(abs(dx)) - radius * 0.4f, 0f)
+        val dy = (point.y - centerY).coerceIn(-maxDy, maxDy)
+        return Offset(centerX + dx, centerY + dy)
+    }
+
+    /** Dots the stick edge currently touches. */
+    fun dotsTouched(knobPosition: Offset): Set<Int> {
+        val radius = KNOB_DIAMETER.value * scale / 2f + 2f * scale
+        val touched = mutableSetOf<Int>()
+        dots.forEachIndexed { index, dot ->
+            if (hypot(dot.rest.x - knobPosition.x, dot.rest.y - knobPosition.y) < radius) {
+                touched += index
+            }
+        }
+        return touched
+    }
+
+    fun step(dt: Float) {
+        if (dt <= 0f || dots.isEmpty()) return
+        val substeps = 2
+        val subDt = dt / substeps
+        repeat(substeps) {
+            for (index in dots.indices) {
+                val dot = dots[index]
+                val target = if (isPulling) pullOffset(dot.rest) else Offset.Zero
+                val ax = STIFFNESS * (target.x - dot.offsetX) - DAMPING * dot.velocityX
+                val ay = STIFFNESS * (target.y - dot.offsetY) - DAMPING * dot.velocityY
+                dot.velocityX += ax * subDt
+                dot.velocityY += ay * subDt
+                dot.offsetX += dot.velocityX * subDt
+                dot.offsetY += dot.velocityY * subDt
+            }
+        }
+    }
+
+    /** The stick barely moves the dot under it; dots right behind its edge move the most. */
+    private fun pullOffset(rest: Offset): Offset {
+        val dx = knob.x - rest.x
+        val dy = knob.y - rest.y
+        val distance = hypot(dx, dy)
+        if (distance < 0.001f) return Offset.Zero
+        val r = distance / PULL_RADIUS
+        val magnitude = min(maxPull * r * exp(0.5f * (1f - r * r)), distance)
+        return Offset(dx / distance * magnitude, dy / distance * magnitude)
+    }
+
+    private companion object {
+        const val MAX_PULL_DP = 14f
+        const val DOT_DIAMETER_DP = 3.8f
+        const val COLUMN_SPACING_DP = 16.54f
+        const val EDGE_INSET_DP = 6.9f
+        const val ROWS_PER_COLUMN = 5
+        const val OUTER_HALF_HEIGHT_DP = 81.3f
+        const val INNER_HALF_HEIGHT_DP = 32f
+        const val FLARE_EXPONENT = 3.5f
+
+        const val PULL_RADIUS = 48f * 2.625f
+        const val STIFFNESS = 220f
+        const val DAMPING = 16f
+    }
+}
