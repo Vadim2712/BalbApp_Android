@@ -60,6 +60,7 @@ import ru.nickzhirnoff2.bulbapp.models.AvatarIcon
 import ru.nickzhirnoff2.bulbapp.models.UserProfile
 import ru.nickzhirnoff2.bulbapp.ui.components.AvatarView
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
+import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
@@ -96,7 +97,7 @@ fun ProfileScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(ProfileBackdrop)) {
+    Box(Modifier.fillMaxSize().background(ProfileBackdrop).blockOverflowTaps()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -334,7 +335,8 @@ fun AvatarPickerView(
         // Horizontal ribbon of colors, the centered circle is the selection.
         HorizontalPager(
             state = colorPager,
-            pageSize = androidx.compose.foundation.pager.PageSize.Fixed(colorSize + colorSpacing),
+            pageSize = androidx.compose.foundation.pager.PageSize.Fixed(colorSize),
+            pageSpacing = colorSpacing,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 horizontal = ((configuration.screenWidthDp - colorSize.value) / 2).dp,
             ),
@@ -373,7 +375,8 @@ fun AvatarPickerView(
         // Vertical ribbon of icons.
         VerticalPager(
             state = iconPager,
-            pageSize = androidx.compose.foundation.pager.PageSize.Fixed(iconSize + iconSpacing),
+            pageSize = androidx.compose.foundation.pager.PageSize.Fixed(iconSize),
+            pageSpacing = iconSpacing,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 vertical = ((configuration.screenHeightDp - iconSize.value) / 2).dp,
             ),

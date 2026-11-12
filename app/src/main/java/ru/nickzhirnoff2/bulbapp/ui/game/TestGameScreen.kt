@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -59,6 +60,7 @@ import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength
 import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 import ru.nickzhirnoff2.bulbapp.models.TestQuestion
+import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
@@ -103,7 +105,22 @@ class TestGameSession(questions: List<TestQuestion>) {
 fun TestGameScreen(onDismiss: () -> Unit) {
     val session = remember { TestGameSession(TestQuestion.mocks) }
 
-    Box(Modifier.fillMaxSize().background(BackMain)) {
+    Box(Modifier.fillMaxSize().background(BackMain).blockOverflowTaps()) {
+        // The white haze under the buttons from the design — drawn behind them.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(124.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to BackMain.copy(alpha = 0f),
+                        0.38f to BackMain.copy(alpha = 0.9f),
+                        0.92f to BackMain,
+                    )
+                )
+        )
+
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier
@@ -232,21 +249,6 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                 }
             }
         }
-
-        // The white haze under the buttons from the design.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(124.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to BackMain.copy(alpha = 0f),
-                        0.38f to BackMain.copy(alpha = 0.9f),
-                        0.92f to BackMain,
-                    )
-                )
-        )
     }
 }
 
@@ -327,43 +329,47 @@ fun DotJoystickField(
             }
         }
 
-        val center = Offset(fieldSize.width / 2f, fieldSize.height / 2f)
-        val knobRadiusPx = with(density) { KNOB_DIAMETER.toPx() } / 2f
-        val knobSizeDp = KNOB_DIAMETER
+    val center = Offset(fieldSize.width / 2f, fieldSize.height / 2f)
+    val knobRadiusPx = with(density) { KNOB_DIAMETER.toPx() } / 2f
+    val knobSizeDp = KNOB_DIAMETER
+    // Fresh values inside the gesture handlers: pointerInput keeps the stale
+    // capture otherwise, and a second grab would reset the stick to center.
+    val currentOffset by rememberUpdatedState(offset)
+    val currentCenter by rememberUpdatedState(center)
 
-        Box(
-            Modifier
-                .offset {
-                    IntOffset(
-                        (center.x + offset.x - knobRadiusPx).roundToInt(),
-                        (center.y + offset.y - knobRadiusPx).roundToInt(),
-                    )
-                }
-                .size(knobSizeDp)
-                .scale(if (isDragging) 1.06f else 1f)
-                .softDropShadow(cornerRadius = knobSizeDp / 2, alpha = 0.1f, offsetY = 2.dp, blur = 4.05.dp)
-                .background(Color(248, 248, 248), CircleShape)
-                .glossyInnerShadows(cornerRadius = knobSizeDp / 2, depth = 2.dp)
-                .pointerInput(fieldSize) {
-                    // Restarted when the field size lands: `center` is captured
-                    // from the composition where real bounds are known.
-                    var dragStart = Offset.Zero
-                    var dragged = Offset.Zero
-                    detectDragGestures(
-                        onDragStart = { _ ->
-                            dragStart = offset
-                            dragged = Offset.Zero
-                            isDragging = true
-                            simulation.isPulling = true
-                        },
+    Box(
+        Modifier
+            .offset {
+                IntOffset(
+                    (center.x + offset.x - knobRadiusPx).roundToInt(),
+                    (center.y + offset.y - knobRadiusPx).roundToInt(),
+                )
+            }
+            .size(knobSizeDp)
+            .scale(if (isDragging) 1.06f else 1f)
+            .softDropShadow(cornerRadius = knobSizeDp / 2, alpha = 0.1f, offsetY = 2.dp, blur = 4.05.dp)
+            .background(Color(248, 248, 248), CircleShape)
+            .glossyInnerShadows(cornerRadius = knobSizeDp / 2, depth = 2.dp)
+            .pointerInput(fieldSize) {
+                // Restarted when the field size lands: `center` is captured
+                // from the composition where real bounds are known.
+                var dragStart = Offset.Zero
+                var dragged = Offset.Zero
+                detectDragGestures(
+                    onDragStart = { _ ->
+                        dragStart = currentOffset
+                        dragged = Offset.Zero
+                        isDragging = true
+                        simulation.isPulling = true
+                    },
                         onDrag = { change, dragAmount ->
                             change.consume()
                             // dragAmount is the per-event delta; accumulate it
                             // to get the total translation like the reference.
                             dragged += dragAmount
                             val proposed = Offset(
-                                center.x + dragStart.x + dragged.x,
-                                center.y + dragStart.y + dragged.y,
+                                currentCenter.x + dragStart.x + dragged.x,
+                                currentCenter.y + dragStart.y + dragged.y,
                             )
                             val clamped = simulation.clampKnob(proposed)
                             simulation.knob = clamped

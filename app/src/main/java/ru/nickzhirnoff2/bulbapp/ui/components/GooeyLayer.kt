@@ -48,9 +48,9 @@ fun GooeyLayer(
     val androidColor = remember(color) { color.toArgbInt() }
     val thresholdPaint = remember {
         Paint().apply {
-            // Alpha threshold: alpha below ~half is cut, above maps to full,
+            // Alpha threshold: alpha below ~60% is cut, above maps to full,
             // which snaps the blurred blobs into crisp merged silhouettes.
-            val threshold = 128f
+            val threshold = 150f
             val slope = 255f / (255f - threshold)
             colorFilter = ColorMatrixColorFilter(
                 ColorMatrix(

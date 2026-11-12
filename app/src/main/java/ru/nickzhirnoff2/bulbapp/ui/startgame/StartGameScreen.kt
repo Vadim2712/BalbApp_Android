@@ -55,6 +55,7 @@ import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.components.CroppedImage
 import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
+import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
@@ -114,6 +115,7 @@ fun StartGameScreen(
         Modifier
             .fillMaxSize()
             .background(BackMain)
+            .blockOverflowTaps()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
     ) {

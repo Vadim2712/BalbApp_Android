@@ -1,8 +1,5 @@
 package ru.nickzhirnoff2.bulbapp.ui.game
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -10,34 +7,48 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength
 import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 
+import kotlin.math.abs
+import kotlin.math.exp
+
+/** How many degrees the bottle turns per dragged pixel. */
+private const val DRAG_SENSITIVITY = 0.45f
+
+/** Friction of the free spin: velocity multiplies by exp(-DECAY * dt). */
+private const val DECAY = 1.9f
+
+/** The spin keeps going until the velocity drops below this (deg/s). */
+private const val STOP_VELOCITY = 60f
+
 /**
- * Spin the bottle. The drag anywhere on the canvas spins a 2D bottle with
- * the same physics as the reference: a few random full turns plus a swipe
- * boost, easing out over three seconds.
+ * Spin the bottle. The bottle follows the finger while it is dragged and, on
+ * release, keeps spinning with the swipe impulse slowing down naturally.
  */
 @Composable
 fun SpinGameScreen(deck: ChallengeDeck, onDismiss: () -> Unit) {
     val haptics = LocalHaptics.current
     val scope = rememberCoroutineScope()
-    val angle = remember { Animatable(0f) }
-    var isSpinning by remember { mutableStateOf(false) }
+    var rotation by remember { mutableFloatStateOf(0f) }
+    var isDecaying by remember { mutableStateOf(false) }
 
     ChallengeGameScreen(deck = deck, onDismiss = onDismiss) { _ ->
         Box(
@@ -45,38 +56,56 @@ fun SpinGameScreen(deck: ChallengeDeck, onDismiss: () -> Unit) {
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     var dragTotalX = 0f
-                    var dragTotalY = 0f
+                    // Swipe samples to estimate the release velocity.
+                    var samples = mutableListOf<Pair<Long, Float>>()
+
                     detectDragGestures(
-                        onDragStart = { dragTotalX = 0f; dragTotalY = 0f },
+                        onDragStart = { _ ->
+                            if (isDecaying) return@detectDragGestures
+                            dragTotalX = 0f
+                            samples = mutableListOf(System.nanoTime() to 0f)
+                        },
                         onDrag = { change, dragAmount ->
                             change.consume()
+                            if (isDecaying) return@detectDragGestures
                             dragTotalX += dragAmount.x
-                            dragTotalY += dragAmount.y
+                            rotation += dragAmount.x * DRAG_SENSITIVITY
+                            samples += System.nanoTime() to dragTotalX
+                            // Keep roughly the last 120 ms of the swipe.
+                            val cutoff = System.nanoTime() - 120_000_000L
+                            samples.removeAll { it.first < cutoff }
                         },
                         onDragEnd = {
-                            if (isSpinning) return@detectDragGestures
-                            val magnitude = maxOf(kotlin.math.abs(dragTotalX), kotlin.math.abs(dragTotalY))
-                            val direction = if (dragTotalX >= 0) 1f else -1f
-                            // At least four full turns, a sharp swipe adds up to three.
-                            val fullSpins = 4f + 2f * kotlin.random.Random.nextFloat()
-                            val swipeBoost = (magnitude / 150f).coerceAtMost(3f)
-                            val extraAngle = 2f * Math.PI.toFloat() * kotlin.random.Random.nextFloat()
-                            val totalDelta =
-                                ((fullSpins + swipeBoost) * 2f * Math.PI.toFloat() + extraAngle) * direction
+                            if (isDecaying) return@detectDragGestures
+                            val velocityPxPerSec = releaseVelocityPxPerSec(samples, dragTotalX)
+                            var velocityDegPerSec = velocityPxPerSec * DRAG_SENSITIVITY
+                            // A sluggish swipe still deserves a proper spin.
+                            if (abs(velocityDegPerSec) < 420f) {
+                                velocityDegPerSec =
+                                    if (velocityDegPerSec >= 0f || velocityPxPerSec == 0f) 420f else -420f
+                            }
+                            velocityDegPerSec = velocityDegPerSec.coerceIn(-3600f, 3600f)
 
-                            isSpinning = true
-                            haptics.impact(ImpactStrength.MEDIUM)
-
+                            isDecaying = true
+                            if (abs(velocityDegPerSec) > 700f) {
+                                haptics.impact(ImpactStrength.MEDIUM)
+                            }
                             scope.launch {
-                                angle.animateTo(
-                                    targetValue = angle.value + totalDelta,
-                                    animationSpec = tween(3000, easing = EaseOutCubic),
-                                )
-                                isSpinning = false
+                                var lastNanos = 0L
+                                while (abs(velocityDegPerSec) > STOP_VELOCITY) {
+                                    withFrameNanos { nanos ->
+                                        val dt = if (lastNanos == 0L) 0f
+                                        else ((nanos - lastNanos) / 1_000_000_000f).coerceAtMost(1f / 30f)
+                                        rotation += velocityDegPerSec * dt
+                                        velocityDegPerSec *= exp(-DECAY * dt)
+                                        lastNanos = nanos
+                                    }
+                                }
+                                isDecaying = false
                                 haptics.success()
                             }
                         },
-                        onDragCancel = { dragTotalX = 0f; dragTotalY = 0f },
+                        onDragCancel = { dragTotalX = 0f; samples.clear() },
                     )
                 }
         ) {
@@ -88,8 +117,22 @@ fun SpinGameScreen(deck: ChallengeDeck, onDismiss: () -> Unit) {
                     .fillMaxWidth(0.85f)
                     .height(420.dp)
                     .align(Alignment.Center)
-                    .graphicsLayer { rotationZ = angle.value },
+                    .graphicsLayer { rotationZ = rotation },
             )
         }
     }
+}
+
+/** Pixels per second of the swipe over the last ~120 ms of samples. */
+private fun releaseVelocityPxPerSec(
+    samples: List<Pair<Long, Float>>,
+    totalX: Float,
+): Float {
+    if (samples.size < 2) return 0f
+    val last = samples.last()
+    val cutoff = last.first - 120_000_000L
+    val reference = samples.lastOrNull { it.first <= cutoff } ?: samples.first()
+    val dtSeconds = (last.first - reference.first) / 1_000_000_000f
+    if (dtSeconds <= 0f) return 0f
+    return (last.second - reference.second) / dtSeconds
 }

@@ -71,6 +71,7 @@ import ru.nickzhirnoff2.bulbapp.models.CardIntensity
 import ru.nickzhirnoff2.bulbapp.models.CardType
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
+import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
@@ -150,6 +151,7 @@ fun MyCardsScreen(
         Modifier
             .fillMaxSize()
             .background(BackMain)
+            .blockOverflowTaps()
             .statusBarsPadding()
     ) {
         Box(
@@ -434,7 +436,7 @@ fun CreateCardScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(BackMain)) {
+    Box(Modifier.fillMaxSize().background(BackMain).blockOverflowTaps()) {
         Column(
             Modifier
                 .fillMaxSize()

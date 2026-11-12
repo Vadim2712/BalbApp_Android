@@ -59,6 +59,7 @@ import ru.nickzhirnoff2.bulbapp.models.ChallengeAttachment
 import ru.nickzhirnoff2.bulbapp.models.ChallengeImage
 import ru.nickzhirnoff2.bulbapp.models.CardType
 import ru.nickzhirnoff2.bulbapp.ui.components.CroppedImage
+import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
 import ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
@@ -73,7 +74,7 @@ data class GameChromeContext(
     val isPhotoExpanded: Boolean,
 )
 
-/** Colors of the game chrome; the dark variant follows the system theme. */
+/** Colors of the game chrome. Dark theme is not designed yet — always light. */
 data class GamePalette(
     val isDark: Boolean,
 ) {
@@ -90,8 +91,8 @@ data class GamePalette(
 
 @Composable
 fun rememberGamePalette(): GamePalette {
-    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-    return remember(isDark) { GamePalette(isDark) }
+    // The dark variant is on hold until it is designed.
+    return remember { GamePalette(isDark = false) }
 }
 
 /**
@@ -128,7 +129,7 @@ fun ChallengeGameScreen(
         label = "challengeBackground",
     )
 
-    Box(Modifier.fillMaxSize().background(backgroundColor)) {
+    Box(Modifier.fillMaxSize().background(backgroundColor).blockOverflowTaps()) {
         gameLayer(
             GameChromeContext(
                 headerRect = headerRect,
