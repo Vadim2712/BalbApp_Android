@@ -94,6 +94,12 @@ class TestGameSession(questions: List<TestQuestion>) {
     fun setAnswer(value: Offset) {
         answers = answers.toMutableList().also { it[index] = value }
     }
+
+    /** Back to the first question with a clean answer sheet. */
+    fun reset() {
+        index = 0
+        answers = List(questions.size) { Offset.Zero }
+    }
 }
 
 /**
@@ -103,6 +109,18 @@ class TestGameSession(questions: List<TestQuestion>) {
 @Composable
 fun TestGameScreen(onDismiss: () -> Unit) {
     val session = remember { TestGameSession(TestQuestion.mocks) }
+    var showResult by remember { mutableStateOf(false) }
+
+    if (showResult) {
+        TestResultScreen(
+            answers = session.answers,
+            onStartAgain = {
+                session.reset()
+                showResult = false
+            },
+        )
+        return
+    }
 
     Box(Modifier.fillMaxSize().background(bulbColors().backMain).blockOverflowTaps()) {
         // The white haze under the buttons from the design — drawn behind them.
@@ -235,7 +253,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            if (!session.goNext()) onDismiss()
+                            if (!session.goNext()) showResult = true
                         },
                     contentAlignment = Alignment.Center,
                 ) {

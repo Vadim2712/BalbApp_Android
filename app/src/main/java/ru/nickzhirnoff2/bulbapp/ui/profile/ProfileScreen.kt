@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 
+import ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
 
@@ -97,17 +99,20 @@ fun ProfileScreen(
     onClose: () -> Unit,
     onOpenMyCards: () -> Unit,
 ) {
-    var profile by remember { mutableStateOf<UserProfile?>(null) }
     var isAvatarPickerVisible by rememberSaveable { mutableStateOf(false) }
     var resetMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingField by remember { mutableStateOf<String?>(null) } // "name" | "email"
     val avatar by env.avatarStore.avatar.collectAsState()
     val scope = rememberCoroutineScopeCompat()
+    val profile = env.profile
 
     LaunchedEffect(Unit) {
-        try {
-            profile = env.profileService.fetchCurrentProfile()
-        } catch (_: Exception) {
-            // The rows simply stay empty.
+        if (env.profile == null) {
+            try {
+                env.profile = env.profileService.fetchCurrentProfile()
+            } catch (_: Exception) {
+                // The rows simply stay empty.
+            }
         }
     }
 
@@ -176,6 +181,8 @@ fun ProfileScreen(
                     resetMessage = "Password reset isn't available yet. It's coming in one of the next updates."
                 },
                 onOpenMyCards = onOpenMyCards,
+                onEditName = { editingField = "name" },
+                onEditEmail = { editingField = "email" },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 34.dp, start = 22.dp, end = 22.dp),
@@ -236,6 +243,106 @@ fun ProfileScreen(
             confirmButton = { TextButton(onClick = { resetMessage = null }) { Text("OK") } },
         )
     }
+
+    if (editingField == "name") {
+        EditValueDialog(
+            title = "Change nickname",
+            placeholder = "nickname",
+            initialValue = profile?.username.orEmpty(),
+            hint = "3–32 characters, latin letters and digits",
+            isValid = { value ->
+                value.length in 3..32 && value.all { it.code < 128 && it.isLetterOrDigit() }
+            },
+            onDismiss = { editingField = null },
+        ) { value ->
+            env.updateProfile(username = value)
+            editingField = null
+        }
+    }
+    if (editingField == "email") {
+        EditValueDialog(
+            title = "Change e-mail",
+            placeholder = "you@example.com",
+            initialValue = profile?.email.orEmpty(),
+            hint = "We'll send a 6-digit code here to confirm the new address",
+            isValid = { value -> value.isPlausibleEmail() },
+            onDismiss = { editingField = null },
+        ) { value ->
+            env.updateProfile(email = value)
+            editingField = null
+        }
+    }
+}
+
+/**
+ * The nickname/e-mail editor. Saving updates the profile locally; the
+ * confirmation code flow ships together with the backend PATCH.
+ */
+@Composable
+private fun EditValueDialog(
+    title: String,
+    placeholder: String,
+    initialValue: String,
+    hint: String,
+    isValid: (String) -> Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var value by remember { mutableStateOf(initialValue) }
+    val trimmed = value.trim()
+    val canSave = trimmed != initialValue && isValid(trimmed)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                androidx.compose.foundation.text.BasicTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = bulbColors().text,
+                    ),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(StartAccent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(bulbColors().card, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (trimmed.isEmpty()) hint
+                    else if (!isValid(trimmed)) "Doesn't match the requirements yet"
+                    else hint,
+                    fontSize = 13.sp,
+                    color = if (trimmed.isNotEmpty() && !isValid(trimmed)) {
+                        ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
+                    } else {
+                        bulbColors().textSecondary
+                    },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = canSave,
+                onClick = { onSave(trimmed) },
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Rough client-side e-mail check, mirrors the auth flow. */
+private fun String.isPlausibleEmail(): Boolean {
+    val parts = split("@")
+    if (parts.size != 2) return false
+    val local = parts[0]
+    val domain = parts[1]
+    return local.isNotEmpty() && domain.contains(".") &&
+        !domain.endsWith(".") && !contains(" ")
 }
 
 @Composable
@@ -247,6 +354,8 @@ private fun SettingsCard(
     profile: UserProfile?,
     onResetPassword: () -> Unit,
     onOpenMyCards: () -> Unit,
+    onEditName: () -> Unit,
+    onEditEmail: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(32.dp)
@@ -256,9 +365,9 @@ private fun SettingsCard(
             .background(bulbColors().card)
             .glossyInnerShadows(cornerRadius = 32.dp)
     ) {
-        SettingsRow(R.drawable.ic_person, "Name", value = profile?.username.orEmpty())
+        SettingsRow(R.drawable.ic_person, "Name", value = profile?.username.orEmpty(), onClick = onEditName)
         Divider()
-        SettingsRow(R.drawable.ic_email, "Email", value = profile?.email.orEmpty())
+        SettingsRow(R.drawable.ic_email, "Email", value = profile?.email.orEmpty(), onClick = onEditEmail)
         Divider()
         SettingsRow(R.drawable.ic_key, "Reset password", onClick = onResetPassword)
         Divider()

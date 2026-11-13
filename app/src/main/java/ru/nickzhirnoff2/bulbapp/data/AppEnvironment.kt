@@ -1,6 +1,8 @@
 package ru.nickzhirnoff2.bulbapp.data
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import ru.nickzhirnoff2.bulbapp.data.api.ApiClient
 import ru.nickzhirnoff2.bulbapp.data.service.AuthService
@@ -27,6 +29,18 @@ class AppEnvironment private constructor(
     val truthOrDareService: TruthOrDareService,
     val isMock: Boolean,
 ) {
+    /** The loaded profile plus local edits of the nickname and the e-mail. */
+    var profile: ru.nickzhirnoff2.bulbapp.models.UserProfile? by androidx.compose.runtime.mutableStateOf<ru.nickzhirnoff2.bulbapp.models.UserProfile?>(null)
+
+    /** Applies local profile edits (the backend PATCH ships later). */
+    fun updateProfile(username: String? = null, email: String? = null) {
+        val current = profile ?: return
+        profile = current.copy(
+            username = username ?: current.username,
+            email = email ?: current.email,
+        )
+    }
+
     companion object {
         fun live(context: Context, scope: CoroutineScope): AppEnvironment {
             val session = SessionStore(context)

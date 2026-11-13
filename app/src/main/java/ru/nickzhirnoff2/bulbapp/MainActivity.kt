@@ -114,6 +114,7 @@ private fun AppRoot(
                     onOpenTruthOrDare = { startGameVisible = true },
                     onOpenTests = { testGameVisible = true },
                     onOpenProfile = { profileVisible = true },
+                    onPlayPack = { mode, deck -> runningGame = mode to deck },
                 )
                 AnimatedVisibility(
                     visible = profileVisible,

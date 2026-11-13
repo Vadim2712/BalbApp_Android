@@ -31,7 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
+import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.components.AvatarView
+import ru.nickzhirnoff2.bulbapp.ui.packs.CommunityPack
+import ru.nickzhirnoff2.bulbapp.ui.packs.PacksRail
+import ru.nickzhirnoff2.bulbapp.ui.packs.toDeckChallenges
+import ru.nickzhirnoff2.bulbapp.ui.startgame.SelectedSpinTouch
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 
 private data class CategoryTile(
@@ -61,8 +66,10 @@ fun MainScreen(
     onOpenTruthOrDare: () -> Unit = {},
     onOpenTests: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
+    onPlayPack: (SelectedSpinTouch, ChallengeDeck) -> Unit = { _, _ -> },
 ) {
     var comingSoon by remember { mutableStateOf<String?>(null) }
+    var packToPlay by remember { mutableStateOf<CommunityPack?>(null) }
     val avatar by env.avatarStore.avatar.collectAsState()
     val scroll = rememberScrollState()
 
@@ -113,6 +120,14 @@ fun MainScreen(
                         }
                     }
                 }
+                Spacer(Modifier.height(34.dp))
+
+                // Community packs rail.
+                PacksRail(
+                    onPlay = { pack -> packToPlay = pack },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
                 Spacer(Modifier.height(40.dp))
             }
         }
@@ -136,6 +151,27 @@ fun MainScreen(
             text = { Text("${comingSoon} will be available in upcoming updates. Stay tuned!") },
             confirmButton = {
                 TextButton(onClick = { comingSoon = null }) { Text("Got it") }
+            },
+        )
+    }
+
+    if (packToPlay != null) {
+        val pack = packToPlay!!
+        AlertDialog(
+            onDismissRequest = { packToPlay = null },
+            title = { Text("Play \"${pack.title}\"") },
+            text = { Text("${pack.truths.size} truths and ${pack.dares.size} dares from ${pack.author}. Pick how to play:") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onPlayPack(SelectedSpinTouch.SPIN, ChallengeDeck(pack.toDeckChallenges()))
+                    packToPlay = null
+                }) { Text("Spin") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onPlayPack(SelectedSpinTouch.TOUCH, ChallengeDeck(pack.toDeckChallenges()))
+                    packToPlay = null
+                }) { Text("Touch") }
             },
         )
     }

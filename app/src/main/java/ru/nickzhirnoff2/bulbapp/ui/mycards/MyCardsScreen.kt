@@ -160,7 +160,7 @@ fun MyCardsScreen(
                 .height(44.dp)
         ) {
             Text(
-                "My cards",
+                "Cards ${cards.size}",
                 style = Type.sectionHeader,
                 color = bulbColors().text,
                 modifier = Modifier.align(Alignment.Center),
@@ -211,7 +211,7 @@ fun MyCardsScreen(
         }
 
         BulbButton(
-            title = "New card",
+            title = "New Truth or Dare",
             iconRes = R.drawable.ic_plus,
             height = 52.dp,
             modifier = Modifier
@@ -449,7 +449,7 @@ fun CreateCardScreen(
                     .height(44.dp)
             ) {
                 Text(
-                    "New card",
+                    "New Truth or Dare",
                     style = Type.sectionHeader,
                     color = bulbColors().text,
                     modifier = Modifier.align(Alignment.Center),
@@ -471,13 +471,54 @@ fun CreateCardScreen(
                     .padding(top = 20.dp, start = 30.dp, end = 30.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                // The text field with the placeholder and the counter.
+                // The draft card: text on top, the type switch and the counter
+                // along the bottom — like the "Add cards" design.
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 150.dp)
                         .optionBackground(fill = bulbColors().card, cornerRadius = 32.dp)
                 ) {
+                    Column {
+                        BasicTextField(
+                            value = text,
+                            onValueChange = { if (it.length <= CardLimits.TEXT_MAX) text = it },
+                            textStyle = TextStyle(
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = bulbColors().text,
+                                lineHeight = 24.sp,
+                            ),
+                            cursorBrush = SolidColor(StartAccent),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 110.dp)
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_smile),
+                                contentDescription = null,
+                                tint = bulbColors().text.copy(alpha = 0.4f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            MiniTypePill("truth", CardType.TRUTH, type) { type = CardType.TRUTH }
+                            MiniTypePill("dare", CardType.DARE, type) { type = CardType.DARE }
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "${text.length}/${CardLimits.TEXT_MAX}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = bulbColors().text.copy(alpha = 0.45f),
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    }
                     if (text.isEmpty()) {
                         Text(
                             if (type == CardType.TRUTH) "Ask something honest…" else "Dare them to…",
@@ -487,36 +528,6 @@ fun CreateCardScreen(
                             modifier = Modifier.padding(start = 19.dp, top = 22.dp),
                         )
                     }
-                    BasicTextField(
-                        value = text,
-                        onValueChange = { if (it.length <= CardLimits.TEXT_MAX) text = it },
-                        textStyle = TextStyle(
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = bulbColors().text,
-                            lineHeight = 24.sp,
-                        ),
-                        cursorBrush = SolidColor(StartAccent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 150.dp)
-                            .padding(14.dp),
-                    )
-                    Text(
-                        "${text.length}/${CardLimits.TEXT_MAX}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = bulbColors().text.copy(alpha = 0.45f),
-                        style = TextStyle(fontFeatureSettings = "tnum"),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(16.dp),
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                    TypePill("Truth", type == CardType.TRUTH, Modifier.weight(1f)) { type = CardType.TRUTH }
-                    TypePill("Dare", type == CardType.DARE, Modifier.weight(1f)) { type = CardType.DARE }
                 }
 
                 val photoPickerLauncher = photoPicker
@@ -591,7 +602,7 @@ fun CreateCardScreen(
         }
 
         BulbButton(
-            title = "publish",
+            title = "save",
             enabled = trimmed.length in CardLimits.TEXT_MIN..CardLimits.TEXT_MAX,
             isLoading = isPublishing,
             height = 52.dp,
@@ -612,6 +623,37 @@ fun CreateCardScreen(
             confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("OK") } },
         )
     }
+}
+
+/** The compact truth/dare switch inside the draft card. */
+@Composable
+private fun MiniTypePill(title: String, type: CardType, selected: CardType, onSelect: () -> Unit) {
+    val isSelected = type == selected
+    val tint = when (type) {
+        CardType.TRUTH -> TruthCard
+        CardType.DARE -> DareCard
+    }
+    Text(
+        title,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = bulbColors().text,
+        modifier = Modifier
+            .background(
+                if (isSelected) tint.copy(alpha = 0.3f) else Color.Transparent,
+                CircleShape,
+            )
+            .then(
+                if (isSelected) Modifier
+                else Modifier.background(Color.Transparent, CircleShape)
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onSelect,
+            )
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
