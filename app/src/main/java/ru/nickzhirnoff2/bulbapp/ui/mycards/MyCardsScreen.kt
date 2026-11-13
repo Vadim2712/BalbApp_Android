@@ -74,11 +74,10 @@ import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
-import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
-import ru.nickzhirnoff2.bulbapp.ui.theme.BackgroundButCateg
+import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
+
 import ru.nickzhirnoff2.bulbapp.ui.theme.DareCard
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
-import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
 import ru.nickzhirnoff2.bulbapp.ui.theme.TruthCard
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
 import kotlin.math.max
@@ -150,7 +149,7 @@ fun MyCardsScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(BackMain)
+            .background(bulbColors().backMain)
             .blockOverflowTaps()
             .statusBarsPadding()
     ) {
@@ -163,13 +162,13 @@ fun MyCardsScreen(
             Text(
                 "My cards",
                 style = Type.sectionHeader,
-                color = TextPrimary,
+                color = bulbColors().text,
                 modifier = Modifier.align(Alignment.Center),
             )
             Icon(
                 painterResource(R.drawable.ic_close),
                 contentDescription = "Close",
-                tint = TextPrimary.copy(alpha = 0.7f),
+                tint = bulbColors().text.copy(alpha = 0.7f),
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .size(22.dp)
@@ -273,7 +272,7 @@ private fun Placeholder(
                     errorMessage,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
-                    color = TextPrimary.copy(alpha = 0.7f),
+                    color = bulbColors().text.copy(alpha = 0.7f),
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -291,14 +290,14 @@ private fun Placeholder(
                 Text(
                     "No cards yet",
                     style = Type.sectionHeader,
-                    color = TextPrimary,
+                    color = bulbColors().text,
                 )
                 Text(
                     "Write your own truth or dare. After moderation it will show up in other players' games.",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 22.sp,
-                    color = TextPrimary.copy(alpha = 0.6f),
+                    color = bulbColors().text.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,
                 )
             }
@@ -312,7 +311,7 @@ private fun Placeholder(
 private fun MyCardRow(card: Card, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
-            .optionBackground(fill = BackgroundButCateg, cornerRadius = 24.dp)
+            .optionBackground(fill = bulbColors().card, cornerRadius = 24.dp)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -332,7 +331,7 @@ private fun MyCardRow(card: Card, onDelete: () -> Unit, modifier: Modifier = Mod
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
                 lineHeight = 22.sp,
-                color = TextPrimary,
+                color = bulbColors().text,
             )
         }
 
@@ -343,7 +342,7 @@ private fun MyCardRow(card: Card, onDelete: () -> Unit, modifier: Modifier = Mod
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(56.dp)
-                    .background(TextPrimary.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+                    .background(bulbColors().text.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
                     .clip(RoundedCornerShape(12.dp)),
             )
         }
@@ -378,9 +377,9 @@ private fun ModerationBadge(intensity: CardIntensity) {
         label,
         fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
-        color = TextPrimary.copy(alpha = 0.6f),
+        color = bulbColors().text.copy(alpha = 0.6f),
         modifier = Modifier
-            .background(TextPrimary.copy(alpha = 0.06f), CircleShape)
+            .background(bulbColors().text.copy(alpha = 0.06f), CircleShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -436,7 +435,7 @@ fun CreateCardScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(BackMain).blockOverflowTaps()) {
+    Box(Modifier.fillMaxSize().background(bulbColors().backMain).blockOverflowTaps()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -452,13 +451,13 @@ fun CreateCardScreen(
                 Text(
                     "New card",
                     style = Type.sectionHeader,
-                    color = TextPrimary,
+                    color = bulbColors().text,
                     modifier = Modifier.align(Alignment.Center),
                 )
                 Icon(
                     painterResource(R.drawable.ic_close),
                     contentDescription = "Close",
-                    tint = TextPrimary.copy(alpha = 0.7f),
+                    tint = bulbColors().text.copy(alpha = 0.7f),
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .size(22.dp)
@@ -477,14 +476,14 @@ fun CreateCardScreen(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 150.dp)
-                        .optionBackground(fill = BackgroundButCateg, cornerRadius = 32.dp)
+                        .optionBackground(fill = bulbColors().card, cornerRadius = 32.dp)
                 ) {
                     if (text.isEmpty()) {
                         Text(
                             if (type == CardType.TRUTH) "Ask something honest…" else "Dare them to…",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
-                            color = TextPrimary.copy(alpha = 0.35f),
+                            color = bulbColors().text.copy(alpha = 0.35f),
                             modifier = Modifier.padding(start = 19.dp, top = 22.dp),
                         )
                     }
@@ -494,7 +493,7 @@ fun CreateCardScreen(
                         textStyle = TextStyle(
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
-                            color = TextPrimary,
+                            color = bulbColors().text,
                             lineHeight = 24.sp,
                         ),
                         cursorBrush = SolidColor(StartAccent),
@@ -507,7 +506,7 @@ fun CreateCardScreen(
                         "${text.length}/${CardLimits.TEXT_MAX}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = TextPrimary.copy(alpha = 0.45f),
+                        color = bulbColors().text.copy(alpha = 0.45f),
                         style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -552,7 +551,7 @@ fun CreateCardScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(60.dp)
-                            .optionBackground(fill = BackgroundButCateg, cornerRadius = 32.dp)
+                            .optionBackground(fill = bulbColors().card, cornerRadius = 32.dp)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -567,7 +566,7 @@ fun CreateCardScreen(
                             Icon(
                                 painterResource(R.drawable.ic_photo),
                                 contentDescription = null,
-                                tint = TextPrimary,
+                                tint = bulbColors().text,
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.size(8.dp))
@@ -575,7 +574,7 @@ fun CreateCardScreen(
                                 "Add image",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = TextPrimary,
+                                color = bulbColors().text,
                             )
                         }
                     }
@@ -584,7 +583,7 @@ fun CreateCardScreen(
                 Text(
                     "Cards are checked by moderators before they show up in other players' games.",
                     fontSize = 14.sp,
-                    color = TextPrimary.copy(alpha = 0.5f),
+                    color = bulbColors().text.copy(alpha = 0.5f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -618,7 +617,7 @@ fun CreateCardScreen(
 @Composable
 private fun TypePill(title: String, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
     val fill by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFFEFEFEF) else BackgroundButCateg,
+        targetValue = if (isSelected) Color(0xFFEFEFEF) else bulbColors().card,
         animationSpec = tween(200),
         label = "typeFill",
     )
@@ -637,7 +636,7 @@ private fun TypePill(title: String, isSelected: Boolean, modifier: Modifier, onS
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = bulbColors().text)
     }
 }
 

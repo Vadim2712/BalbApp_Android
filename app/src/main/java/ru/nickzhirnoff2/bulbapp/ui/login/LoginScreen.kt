@@ -39,8 +39,8 @@ import kotlinx.coroutines.delay
 import ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength
 import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
-import ru.nickzhirnoff2.bulbapp.ui.components.GooeyLayer
 import ru.nickzhirnoff2.bulbapp.ui.components.GooeyShape
+import ru.nickzhirnoff2.bulbapp.ui.components.gooeyLayer
 import ru.nickzhirnoff2.bulbapp.ui.components.rememberMultitouchState
 import ru.nickzhirnoff2.bulbapp.ui.components.multitouch
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
@@ -90,23 +90,26 @@ fun LoginScreen(
             .multitouch(multitouch)
     ) {
         // Full-screen layer so touch coordinates and the panel frame line up.
-        GooeyLayer(
-            shapes = buildList {
-                val top = panelTopPx
-                if (top != null) {
-                    add(
-                        GooeyShape.TopRoundedPanel(
-                            rect = Rect(0f, top, 10000f, 10000f),
-                            cornerRadius = panelRadius,
-                        )
-                    )
-                }
-                for (circle in multitouch.circles.values) {
-                    add(GooeyShape.Circle(circle.position, radius = gooeyCircleRadius))
-                }
-            },
-            color = BackMain,
-            modifier = Modifier.fillMaxSize(),
+        Box(
+            Modifier
+                .fillMaxSize()
+                .gooeyLayer(
+                    shapes = buildList {
+                        val top = panelTopPx
+                        if (top != null) {
+                            add(
+                                GooeyShape.TopRoundedPanel(
+                                    rect = Rect(0f, top, 10000f, 10000f),
+                                    cornerRadius = panelRadius,
+                                )
+                            )
+                        }
+                        for (circle in multitouch.circles.values) {
+                            add(GooeyShape.Circle(circle.position, radius = gooeyCircleRadius))
+                        }
+                    },
+                    color = BackMain,
+                )
         )
 
         Column(Modifier.fillMaxSize().statusBarsPadding()) {

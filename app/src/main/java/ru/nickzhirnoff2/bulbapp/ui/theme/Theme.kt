@@ -35,6 +35,12 @@ fun BulbTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
-        content = content,
+        content = {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalBulbColors provides if (darkTheme) darkColors() else lightColors()
+            ) {
+                content()
+            }
+        },
     )
 }

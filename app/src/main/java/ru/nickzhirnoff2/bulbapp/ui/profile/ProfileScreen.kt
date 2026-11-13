@@ -1,4 +1,5 @@
 package ru.nickzhirnoff2.bulbapp.ui.profile
+import kotlin.math.abs
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -63,15 +64,28 @@ import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
-import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
-import ru.nickzhirnoff2.bulbapp.ui.theme.BackgroundButCateg
+import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
+
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
-import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
 
-private val ProfileBackdrop = Color(0xFFB3B3B3)
-private val PickerTint = Color(0xFFF3F3F3)
-private val FadeColor = Color(0xFFF8F8F8)
+private val ProfileBackdropLight = Color(0xFFB3B3B3)
+private val PickerTintLight = Color(0xFFF3F3F3)
+private val FadeColorLight = Color(0xFFF8F8F8)
+
+/** The gray backdrop behind the profile sheet follows the theme. */
+@Composable
+private fun profileBackdrop(): Color =
+    if (bulbColors().isDark) Color(0xFF1C1C1E) else ProfileBackdropLight
+
+/** The tint over the blurred sheet follows the theme. */
+@Composable
+private fun pickerTint(): Color =
+    if (bulbColors().isDark) Color.Black.copy(alpha = 0.6f) else PickerTintLight.copy(alpha = 0.6f)
+
+/** The ribbon edge-fade color follows the theme. */
+@Composable
+private fun fadeColor(): Color = bulbColors().fade
 
 /**
  * Profile: the gray backdrop with the white sheet — avatar, settings rows and
@@ -97,13 +111,13 @@ fun ProfileScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(ProfileBackdrop).blockOverflowTaps()) {
+    Box(Modifier.fillMaxSize().background(profileBackdrop()).blockOverflowTaps()) {
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(top = 51.dp)
                 .clip(RoundedCornerShape(36.dp))
-                .background(BackMain)
+                .background(bulbColors().backMain)
                 .then(if (isAvatarPickerVisible) Modifier.blur(7.5.dp) else Modifier)
         ) {
             Row(
@@ -115,13 +129,13 @@ fun ProfileScreen(
                 Text(
                     "Profile",
                     style = Type.sectionHeader,
-                    color = TextPrimary,
+                    color = bulbColors().text,
                 )
                 Spacer(Modifier.weight(1f))
                 Icon(
                     painterResource(R.drawable.ic_close),
                     contentDescription = "Close",
-                    tint = TextPrimary.copy(alpha = 0.7f),
+                    tint = bulbColors().text.copy(alpha = 0.7f),
                     modifier = Modifier
                         .size(22.dp)
                         .clickable(onClick = onClose),
@@ -239,7 +253,7 @@ private fun SettingsCard(
     Column(
         modifier
             .clip(shape)
-            .background(BackgroundButCateg)
+            .background(bulbColors().card)
             .glossyInnerShadows(cornerRadius = 32.dp)
     ) {
         SettingsRow(R.drawable.ic_person, "Name", value = profile?.username.orEmpty())
@@ -258,7 +272,7 @@ private fun Divider() {
         Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(TextPrimary.copy(alpha = 0.2f))
+            .background(bulbColors().text.copy(alpha = 0.2f))
     )
 }
 
@@ -284,15 +298,15 @@ private fun SettingsRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(painterResource(iconRes), contentDescription = null, tint = TextPrimary, modifier = Modifier.size(17.dp))
-        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+        Icon(painterResource(iconRes), contentDescription = null, tint = bulbColors().text, modifier = Modifier.size(17.dp))
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = bulbColors().text)
         Spacer(Modifier.weight(1f))
         if (value != null) {
             Text(
                 value,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = TextPrimary,
+                color = bulbColors().text,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -303,6 +317,9 @@ private fun SettingsRow(
 /**
  * Avatar picker: the horizontal ribbon of colors and the vertical ribbon of
  * icons crossing in the center, with edge fades and the save capsule.
+ * Page scales are computed inside graphicsLayer from the continuous pager
+ * position — no recomposition while swiping, so the ribbons stay smooth on
+ * mid-range devices.
  */
 @Composable
 fun AvatarPickerView(
@@ -330,7 +347,7 @@ fun AvatarPickerView(
 
     Box(Modifier.fillMaxSize()) {
         // Tint over the blurred profile sheet.
-        Box(Modifier.fillMaxSize().background(PickerTint.copy(alpha = 0.6f)))
+        Box(Modifier.fillMaxSize().background(pickerTint()))
 
         // Horizontal ribbon of colors, the centered circle is the selection.
         HorizontalPager(
@@ -344,13 +361,6 @@ fun AvatarPickerView(
                 .fillMaxWidth()
                 .align(Alignment.Center),
         ) { page ->
-            val distance = kotlin.math.abs(page - colorPager.settledPage)
-            val scale = when (distance) {
-                0 -> 1f
-                1 -> 0.75f
-                else -> 0.63f
-            }
-            val animatedScale by animateFloatAsState(scale, tween(200), label = "colorScale")
             Box(
                 Modifier
                     .fillMaxSize()
@@ -365,7 +375,13 @@ fun AvatarPickerView(
                 Box(
                     Modifier
                         .size(colorSize)
-                        .graphicsLayer { scaleX = animatedScale; scaleY = animatedScale }
+                        .graphicsLayer {
+                            val distance =
+                                abs(page - (colorPager.currentPage + colorPager.currentPageOffsetFraction))
+                            val scale = ribbonsScale(distance)
+                            scaleX = scale
+                            scaleY = scale
+                        }
                         .background(Color(colors[page].hex), CircleShape)
                         .softDropShadow(cornerRadius = colorSize / 2, alpha = 0.15f, offsetY = 4.dp, blur = 7.5.dp),
                 )
@@ -384,15 +400,6 @@ fun AvatarPickerView(
                 .align(Alignment.Center)
                 .width(140.dp),
         ) { page ->
-            val distance = kotlin.math.abs(page - iconPager.settledPage)
-            val scale = when (distance) {
-                0 -> 1f
-                1 -> 0.85f
-                2 -> 0.72f
-                else -> 0.62f
-            }
-            val opacity = if (distance <= 2) 1f else 0f
-            val animatedScale by animateFloatAsState(scale, tween(200), label = "iconScale")
             Box(
                 Modifier
                     .fillMaxSize()
@@ -410,22 +417,25 @@ fun AvatarPickerView(
                     modifier = Modifier
                         .size(iconSize)
                         .graphicsLayer {
-                            scaleX = animatedScale
-                            scaleY = animatedScale
-                            alpha = opacity
+                            val distance =
+                                abs(page - (iconPager.currentPage + iconPager.currentPageOffsetFraction))
+                            scaleX = ribbonsScale(distance, iconSteps)
+                            scaleY = ribbonsScale(distance, iconSteps)
+                            alpha = if (distance <= 2.5f) 1f else 0f
                         },
                 )
             }
         }
 
         // Edge fades so the neighbors sink into the background.
+        val fade = fadeColor()
         Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(210.dp)
                     .alpha(0.7f)
-                    .background(Brush.verticalGradient(listOf(FadeColor, FadeColor.copy(alpha = 0f))))
+                    .background(Brush.verticalGradient(listOf(fade, fade.copy(alpha = 0f))))
                     .align(Alignment.TopCenter)
             )
             Box(
@@ -435,9 +445,9 @@ fun AvatarPickerView(
                     .alpha(0.7f)
                     .background(
                         Brush.verticalGradient(
-                            0f to FadeColor.copy(alpha = 0f),
-                            0.57f to FadeColor,
-                            1f to FadeColor,
+                            0f to fade.copy(alpha = 0f),
+                            0.57f to fade,
+                            1f to fade,
                         )
                     )
                     .align(Alignment.BottomCenter)
@@ -447,7 +457,7 @@ fun AvatarPickerView(
                     .width(76.dp)
                     .fillMaxSize()
                     .alpha(0.7f)
-                    .background(Brush.horizontalGradient(listOf(FadeColor, FadeColor.copy(alpha = 0f))))
+                    .background(Brush.horizontalGradient(listOf(fade, fade.copy(alpha = 0f))))
                     .align(Alignment.CenterStart)
             )
             Box(
@@ -455,7 +465,7 @@ fun AvatarPickerView(
                     .width(76.dp)
                     .fillMaxSize()
                     .alpha(0.7f)
-                    .background(Brush.horizontalGradient(listOf(FadeColor.copy(alpha = 0f), FadeColor)))
+                    .background(Brush.horizontalGradient(listOf(fade.copy(alpha = 0f), fade)))
                     .align(Alignment.CenterEnd)
             )
         }
@@ -472,7 +482,7 @@ fun AvatarPickerView(
                 Icon(
                     painterResource(R.drawable.ic_close),
                     contentDescription = "Close",
-                    tint = TextPrimary.copy(alpha = 0.7f),
+                    tint = bulbColors().text.copy(alpha = 0.7f),
                     modifier = Modifier
                         .size(22.dp)
                         .clickable(onClick = onCancel),
@@ -489,6 +499,19 @@ fun AvatarPickerView(
             )
         }
     }
+}
+
+private val colorScaleSteps = listOf(1f, 0.75f, 0.63f)
+private val iconSteps = listOf(1f, 0.85f, 0.72f, 0.62f)
+
+/** Smoothly interpolates the discrete design scales by the fractional distance. */
+private fun ribbonsScale(distance: Float, steps: List<Float> = colorScaleSteps): Float {
+    val clamped = distance.coerceIn(0f, (steps.size - 1).toFloat())
+    val index = clamped.toInt()
+    val fraction = clamped - index
+    val from = steps[index]
+    val to = steps[(index + 1).coerceAtMost(steps.size - 1)]
+    return from + (to - from) * fraction
 }
 
 private fun iconDrawable(icon: AvatarIcon): Int = when (icon) {

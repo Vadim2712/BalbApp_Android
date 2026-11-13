@@ -1,21 +1,17 @@
 package ru.nickzhirnoff2.bulbapp.ui.components
 
-import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
-import androidx.compose.foundation.Canvas
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -33,51 +29,49 @@ sealed interface GooeyShape {
 /**
  * Metaball layer: shapes rendered blurred into an offscreen buffer, then
  * alpha-thresholded, so nearby blobs visually fuse into one surface. The
- * classic gooey recipe, kept in software rendering to stay compatible with
- * older API levels.
+ * buffer is cached per size — only its content is redrawn per frame, which
+ * keeps the layer smooth on mid-range devices.
  */
-@Composable
-fun GooeyLayer(
+fun Modifier.gooeyLayer(
     shapes: List<GooeyShape>,
     color: Color,
-    modifier: Modifier = Modifier,
     blur: Dp = 12.dp,
-) {
-    val blurPx = with(LocalDensity.current) { blur.toPx() }
-
-    val androidColor = remember(color) { color.toArgbInt() }
-    val thresholdPaint = remember {
-        Paint().apply {
-            // Alpha threshold: alpha below ~60% is cut, above maps to full,
-            // which snaps the blurred blobs into crisp merged silhouettes.
-            val threshold = 150f
-            val slope = 255f / (255f - threshold)
-            colorFilter = ColorMatrixColorFilter(
-                ColorMatrix(
-                    floatArrayOf(
-                        1f, 0f, 0f, 0f, 0f,
-                        0f, 1f, 0f, 0f, 0f,
-                        0f, 0f, 1f, 0f, 0f,
-                        0f, 0f, 0f, slope, -threshold * slope,
-                    )
+): Modifier = drawWithCache {
+    val blurPx = blur.toPx()
+    val androidColor = android.graphics.Color.argb(
+        (color.alpha * 255f).toInt(),
+        (color.red * 255f).toInt(),
+        (color.green * 255f).toInt(),
+        (color.blue * 255f).toInt(),
+    )
+    val thresholdPaint = Paint().apply {
+        // Alpha threshold: alpha below ~60% is cut, above maps to full,
+        // which snaps the blurred blobs into crisp merged silhouettes.
+        val threshold = 150f
+        val slope = 255f / (255f - threshold)
+        colorFilter = ColorMatrixColorFilter(
+            ColorMatrix(
+                floatArrayOf(
+                    1f, 0f, 0f, 0f, 0f,
+                    0f, 1f, 0f, 0f, 0f,
+                    0f, 0f, 1f, 0f, 0f,
+                    0f, 0f, 0f, slope, -threshold * slope,
                 )
             )
-        }
+        )
+    }
+    val width = size.width.toInt().coerceAtLeast(1)
+    val height = size.height.toInt().coerceAtLeast(1)
+    val buffer = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+    val bufferCanvas = Canvas(buffer)
+    val blurPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = androidColor
+        maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
     }
 
-    Canvas(modifier) {
-        if (shapes.isEmpty() || size.width <= 0f || size.height <= 0f) return@Canvas
-
-        val width = size.width.toInt().coerceAtLeast(1)
-        val height = size.height.toInt().coerceAtLeast(1)
-        val buffer = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val bufferCanvas = Canvas(buffer)
-
-        val blurPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = androidColor
-            maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-        }
-
+    onDrawBehind {
+        if (shapes.isEmpty()) return@onDrawBehind
+        buffer.eraseColor(0)
         for (shape in shapes) {
             when (shape) {
                 is GooeyShape.Circle -> bufferCanvas.drawCircle(
@@ -103,11 +97,9 @@ fun GooeyLayer(
                 }
             }
         }
-
         drawIntoCanvas { composeCanvas ->
             composeCanvas.nativeCanvas.drawBitmap(buffer, 0f, 0f, thresholdPaint)
         }
-        buffer.recycle()
     }
 }
 

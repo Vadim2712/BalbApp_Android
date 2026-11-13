@@ -32,8 +32,7 @@ import androidx.compose.ui.unit.dp
 import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
 import ru.nickzhirnoff2.bulbapp.ui.components.AvatarView
-import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
-import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
+import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 
 private data class CategoryTile(
     val title: String,
@@ -67,7 +66,7 @@ fun MainScreen(
     val avatar by env.avatarStore.avatar.collectAsState()
     val scroll = rememberScrollState()
 
-    Box(Modifier.fillMaxSize().background(BackMain)) {
+    Box(Modifier.fillMaxSize().background(bulbColors().backMain)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -80,7 +79,7 @@ fun MainScreen(
                 Modifier
                     .fillMaxWidth()
                     .offset(y = (-52).dp)
-                    .background(BackMain, RoundedCornerShape(topStart = 52.dp, topEnd = 52.dp))
+                    .background(bulbColors().backMain, RoundedCornerShape(topStart = 52.dp, topEnd = 52.dp))
             ) {
                 Spacer(Modifier.height(24.dp))
                 Column(

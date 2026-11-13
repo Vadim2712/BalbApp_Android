@@ -59,11 +59,11 @@ import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
-import ru.nickzhirnoff2.bulbapp.ui.theme.BackgroundButCateg
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
+import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 
 /**
  * "Choose mode": the example deck, the Safe/Wild filter, the Truth/Dare rows
@@ -114,7 +114,7 @@ fun StartGameScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(BackMain)
+            .background(bulbColors().backMain)
             .blockOverflowTaps()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -177,7 +177,7 @@ private fun Header(title: String, onClose: () -> Unit, modifier: Modifier = Modi
         Text(
             title,
             style = Type.sectionHeader,
-            color = TextPrimary,
+            color = bulbColors().text,
             modifier = Modifier.align(Alignment.Center),
         )
         Box(
@@ -191,7 +191,7 @@ private fun Header(title: String, onClose: () -> Unit, modifier: Modifier = Modi
                 painterResource(R.drawable.ic_close),
                 contentDescription = "Close",
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
-                    TextPrimary.copy(alpha = 0.7f)
+                    bulbColors().text.copy(alpha = 0.7f)
                 ),
                 modifier = Modifier.size(20.dp),
             )
@@ -202,7 +202,7 @@ private fun Header(title: String, onClose: () -> Unit, modifier: Modifier = Modi
 /** The fixed example deck peeking above the settings. */
 @Composable
 private fun ExampleCardsView(modifier: Modifier = Modifier) {
-    val cardFill = Color(250, 255, 242)
+    val colors = bulbColors()
     val greenGlow = Color(171, 215, 60)
 
     Box(modifier) {
@@ -224,8 +224,9 @@ private fun ExampleCardsView(modifier: Modifier = Modifier) {
         ExampleCard(
             text = "Why are pyramids that shape — is it to stop homeless people sleeping on them?",
             fontSize = 18.sp,
-            border = Color.Black.copy(alpha = 0.6f),
-            glowColor = greenGlow,
+            // In the dark theme the border takes over the green glow of the light one.
+            border = if (colors.isDark) greenGlow.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.6f),
+            glowColor = greenGlow.copy(alpha = if (colors.isDark) 0.3f else 1f),
         )
     }
 }
@@ -238,6 +239,7 @@ private fun ExampleCard(
     glowColor: Color,
     fixedHeight: androidx.compose.ui.unit.Dp? = null,
 ) {
+    val colors = bulbColors()
     val shape = RoundedCornerShape(32.dp)
     Column(
         Modifier
@@ -245,7 +247,7 @@ private fun ExampleCard(
             .then(if (fixedHeight != null) Modifier.height(fixedHeight) else Modifier)
             .softDropShadow(cornerRadius = 32.dp)
             .clip(shape)
-            .background(cardFillFor(border))
+            .background(colors.card)
             .glossyInnerShadows(cornerRadius = 32.dp, depth = 4.dp)
             .border(2.dp, border, shape)
     ) {
@@ -254,15 +256,12 @@ private fun ExampleCard(
             fontSize = fontSize,
             fontWeight = FontWeight.Medium,
             lineHeight = 21.sp,
-            color = Color.Black.copy(alpha = 0.9f),
+            color = colors.text.copy(alpha = 0.9f),
             modifier = Modifier
                 .padding(start = 20.dp, end = 21.dp, top = 19.dp, bottom = 21.dp),
         )
     }
 }
-
-// The fill matches the design: an almost-white greenish card stock.
-private fun cardFillFor(border: Color): Color = Color(250, 255, 242)
 
 /** Safe / Wild pills. */
 @Composable
@@ -275,8 +274,9 @@ private fun SafetyModeView(selection: SafetyMode, onSelect: (SafetyMode) -> Unit
 
 @Composable
 private fun SafetyPill(title: String, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
+    val colors = bulbColors()
     val fill by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFFEFEFEF) else BackgroundButCateg,
+        targetValue = if (isSelected) colors.fieldFocus else colors.card,
         animationSpec = tween(200),
         label = "safetyFill",
     )
@@ -299,7 +299,7 @@ private fun SafetyPill(title: String, isSelected: Boolean, modifier: Modifier, o
             title,
             fontSize = 18.sp,
             fontWeight = FontWeight.Medium,
-            color = TextPrimary,
+            color = colors.text,
             modifier = Modifier.padding(top = 19.dp),
         )
     }
@@ -313,11 +313,12 @@ private fun TruthDareView(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(32.dp)
+    val colors = bulbColors()
     Column(
         modifier
             .softDropShadow(cornerRadius = 32.dp, alpha = 0.1f, offsetY = 2.dp, blur = 4.dp)
             .clip(shape)
-            .background(BackgroundButCateg)
+            .background(colors.card)
             .glossyInnerShadows(cornerRadius = 32.dp)
     ) {
         TruthDareRow(
@@ -340,7 +341,7 @@ private fun TruthDareView(
             Modifier
                 .fillMaxWidth()
                 .height(0.5.dp)
-                .background(Color.Black.copy(alpha = 0.5f))
+                .background(bulbColors().text.copy(alpha = if (bulbColors().isDark) 0.3f else 0.5f))
         )
 
         TruthDareRow(
@@ -407,7 +408,7 @@ private fun TruthDareRow(
             title,
             fontSize = 18.sp,
             fontWeight = FontWeight.Medium,
-            color = TextPrimary,
+            color = bulbColors().text,
             modifier = Modifier.offset(
                 x = (if (topRounded) 117 else 120).dp,
                 y = (if (topRounded) 30 else 28).dp,
@@ -438,7 +439,7 @@ private fun ModeTile(option: SelectedSpinTouch, isSelected: Boolean, modifier: M
         modifier
             .aspectRatio(1f)
             .optionBackground(
-                fill = BackgroundButCateg,
+                fill = bulbColors().card,
                 cornerRadius = 32.dp,
                 glow = if (isSelected) OptionGlow.Strong else OptionGlow.None,
             )
@@ -484,7 +485,7 @@ private fun ModeTile(option: SelectedSpinTouch, isSelected: Boolean, modifier: M
                 option.title,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Medium,
-                color = TextPrimary,
+                color = bulbColors().text,
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset(y = 125.dp * scale),

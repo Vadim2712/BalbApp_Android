@@ -63,9 +63,8 @@ import ru.nickzhirnoff2.bulbapp.models.TestQuestion
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
-import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
+import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
-import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
 
 /** Per-question state of the tests game. */
 class TestGameSession(questions: List<TestQuestion>) {
@@ -105,7 +104,7 @@ class TestGameSession(questions: List<TestQuestion>) {
 fun TestGameScreen(onDismiss: () -> Unit) {
     val session = remember { TestGameSession(TestQuestion.mocks) }
 
-    Box(Modifier.fillMaxSize().background(BackMain).blockOverflowTaps()) {
+    Box(Modifier.fillMaxSize().background(bulbColors().backMain).blockOverflowTaps()) {
         // The white haze under the buttons from the design — drawn behind them.
         Box(
             Modifier
@@ -114,9 +113,9 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                 .height(124.dp)
                 .background(
                     Brush.verticalGradient(
-                        0f to BackMain.copy(alpha = 0f),
-                        0.38f to BackMain.copy(alpha = 0.9f),
-                        0.92f to BackMain,
+                        0f to bulbColors().backMain.copy(alpha = 0f),
+                        0.38f to bulbColors().backMain.copy(alpha = 0.9f),
+                        0.92f to bulbColors().backMain,
                     )
                 )
         )
@@ -138,18 +137,18 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                     Icon(
                         painterResource(R.drawable.ic_chevron_left),
                         contentDescription = "Exit",
-                        tint = TextPrimary.copy(alpha = 0.7f),
+                        tint = bulbColors().text.copy(alpha = 0.7f),
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.size(3.dp))
-                    Text("Exit", fontSize = 16.sp, color = TextPrimary.copy(alpha = 0.7f))
+                    Text("Exit", fontSize = 16.sp, color = bulbColors().text.copy(alpha = 0.7f))
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
                     session.progressText,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
-                    color = TextPrimary,
+                    color = bulbColors().text,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
@@ -166,7 +165,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                     fontSize = 24.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 30.sp,
-                    color = TextPrimary,
+                    color = bulbColors().text,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -199,7 +198,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                         .height(52.dp)
                         .alpha(if (canGoBack) 1f else 0.5f)
                         .softDropShadow(cornerRadius = 26.dp)
-                        .background(Color.White, RoundedCornerShape(50))
+                        .background(bulbColors().backMain, RoundedCornerShape(50))
                         .glossyInnerShadows(cornerRadius = 26.dp, depth = 4.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -212,7 +211,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                         Icon(
                             painterResource(R.drawable.ic_chevron_left),
                             contentDescription = null,
-                            tint = Color.Black.copy(alpha = 0.51f),
+                            tint = bulbColors().text.copy(alpha = 0.51f),
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.size(4.dp))
@@ -220,7 +219,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                             "back",
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color.Black.copy(alpha = 0.51f),
+                            color = bulbColors().text.copy(alpha = 0.51f),
                         )
                     }
                 }
@@ -315,10 +314,11 @@ fun DotJoystickField(
     Box(
         modifier.onSizeChanged { fieldSize = Size(it.width.toFloat(), it.height.toFloat()) }
     ) {
+        val dotColor = if (bulbColors().isDark) Color.White.copy(alpha = 0.35f)
+        else Color(173f / 255f, 173f / 255f, 173f / 255f, 0.6f)
         // Dots layer.
         Canvas(Modifier.fillMaxSize()) {
             frameTick // keep the redraw loop honest
-            val dotColor = Color(173f / 255f, 173f / 255f, 173f / 255f, 0.6f)
             for (dot in simulation.dots) {
                 val stretch = min(dot.displacement / simulation.maxPull, 1f)
                 drawCircle(

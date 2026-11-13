@@ -27,8 +27,7 @@ import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.pressScale
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
-import ru.nickzhirnoff2.bulbapp.ui.theme.BackgroundButCateg
-import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
+import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 
 /** A game category tile with the artwork floating at its mockup position. */
 @Composable
@@ -46,13 +45,14 @@ fun GameViewButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(32.dp)
+    val colors = bulbColors()
 
     Box(
         modifier
             .aspectRatio(170f / 145f)
             .softDropShadow(cornerRadius = 32.dp)
             .clip(shape)
-            .background(BackgroundButCateg)
+            .background(colors.card)
             .glossyInnerShadows(cornerRadius = 32.dp, depth = 3.dp)
             .pressScale(interactionSource = interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -61,7 +61,7 @@ fun GameViewButton(
             title,
             fontSize = 18.sp,
             fontWeight = FontWeight.Medium,
-            color = TextPrimary,
+            color = colors.text,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(18.dp),

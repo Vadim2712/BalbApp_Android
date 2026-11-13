@@ -74,25 +74,32 @@ data class GameChromeContext(
     val isPhotoExpanded: Boolean,
 )
 
-/** Colors of the game chrome. Dark theme is not designed yet — always light. */
+/**
+ * Colors of one game screen. In the dark theme the lightness flips per
+ * challenge type, matching the design: truth gets a black play area with
+ * white chrome, dare — a white area with black chrome.
+ */
 data class GamePalette(
     val isDark: Boolean,
+    val type: CardType,
 ) {
-    val chrome: Color = if (isDark) Color.Black else Color.White
-    val content: Color = if (isDark) Color.White else Color.Black
-    val controlBackground: Color = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F7F7)
+    private val invert: Boolean get() = isDark && type == CardType.DARE
+
+    val chrome: Color = if (invert) Color.Black else Color.White
+    val content: Color = if (invert) Color.White else Color.Black
+    val controlBackground: Color = if (invert) Color(0xFF2C2C2E) else Color(0xFFF7F7F7)
     val accent: Color = StartAccent
 
     fun background(type: CardType): Color = when (type) {
-        CardType.TRUTH -> TruthCard
-        CardType.DARE -> DareCard
+        CardType.TRUTH -> if (isDark) Color(0xFF0A0A0A) else TruthCard
+        CardType.DARE -> if (isDark) Color.White else DareCard
     }
 }
 
 @Composable
-fun rememberGamePalette(): GamePalette {
-    // The dark variant is on hold until it is designed.
-    return remember { GamePalette(isDark = false) }
+fun rememberGamePalette(type: CardType): GamePalette {
+    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    return remember(isDark, type) { GamePalette(isDark, type) }
 }
 
 /**
@@ -107,8 +114,8 @@ fun ChallengeGameScreen(
     onDismiss: () -> Unit,
     gameLayer: @Composable (GameChromeContext) -> Unit,
 ) {
-    val palette = rememberGamePalette()
     val challenge = deck.currentChallenge
+    val palette = rememberGamePalette(challenge?.type ?: CardType.DARE)
     var isPhotoExpanded by rememberSaveable { mutableStateOf(false) }
     var headerRect by remember { mutableStateOf<Rect?>(null) }
     var attachmentRect by remember { mutableStateOf<Rect?>(null) }
