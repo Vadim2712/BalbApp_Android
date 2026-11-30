@@ -46,6 +46,7 @@ import ru.nickzhirnoff2.bulbapp.ui.game.TestGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.TouchGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.mycards.MyCardsScreen
 import ru.nickzhirnoff2.bulbapp.ui.profile.ProfileScreen
+import ru.nickzhirnoff2.bulbapp.ui.codenames.CodeNamesScreen
 import ru.nickzhirnoff2.bulbapp.ui.main.MainScreen
 import ru.nickzhirnoff2.bulbapp.ui.startgame.SelectedSpinTouch
 import ru.nickzhirnoff2.bulbapp.ui.startgame.StartGameScreen
@@ -147,6 +148,7 @@ private fun AppRoot(
     if (testGameVisible) lastTestGameVisible = true
     var profileVisible by remember { mutableStateOf(false) }
     var myCardsVisible by remember { mutableStateOf(false) }
+    var codeNamesVisible by remember { mutableStateOf(false) }
 
     // Signing in from the flow swaps the root; make sure the overlay is gone.
     LaunchedEffect(isAuthenticated) {
@@ -157,13 +159,14 @@ private fun AppRoot(
     BackHandler(
         enabled = runningGame != null ||
             myCardsVisible || profileVisible || startGameVisible ||
-            testGameVisible || authFlowVisible,
+            codeNamesVisible || testGameVisible || authFlowVisible,
     ) {
         when {
             runningGame != null -> runningGame = null
             myCardsVisible -> myCardsVisible = false
             profileVisible -> profileVisible = false
             startGameVisible -> startGameVisible = false
+            codeNamesVisible -> codeNamesVisible = false
             testGameVisible -> testGameVisible = false
             authFlowVisible -> authFlowVisible = false
         }
@@ -180,10 +183,11 @@ private fun AppRoot(
                     env = environment,
                     onOpenTruthOrDare = { startGameVisible = true },
                     onOpenTests = { testGameVisible = true },
+                    onOpenCodeNames = { codeNamesVisible = true },
                     onOpenProfile = { profileVisible = true },
                     onPlayPack = { mode, deck -> runningGame = mode to deck },
                     // Overlays cover the home screen: pause its animations.
-                    isObscured = profileVisible || myCardsVisible ||
+                    isObscured = profileVisible || myCardsVisible || codeNamesVisible ||
                         startGameVisible || runningGame != null || testGameVisible,
                 )
                 AnimatedVisibility(
@@ -209,6 +213,14 @@ private fun AppRoot(
                         service = environment.truthOrDareService,
                         onClose = { myCardsVisible = false },
                     )
+                }
+                AnimatedVisibility(
+                    visible = codeNamesVisible,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                    label = "codeNames",
+                ) {
+                    CodeNamesScreen(onClose = { codeNamesVisible = false })
                 }
                 AnimatedVisibility(
                     visible = startGameVisible,

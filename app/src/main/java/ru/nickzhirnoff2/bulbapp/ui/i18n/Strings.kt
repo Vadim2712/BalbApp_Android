@@ -86,6 +86,18 @@ data class Strings(
     val mockCardDareRecreatePhoto: String,
     val mockCardDareCopyPose: String,
 
+    // CodeNames.
+    val codenamesTurn: String,
+    val codenamesSet: String,
+    val codenamesShow: String,
+    val codenamesPeekTitle: String,
+    val teamPurple: String,
+    val teamGreen: String,
+    val codenamesHintHelp: String,
+    val codenamesAssassinHit: (String) -> String,
+    val codenamesWin: (String) -> String,
+    val playAgain: String,
+
     // Choose mode.
     val chooseMode: String,
     val start: String,
@@ -309,6 +321,17 @@ val enStrings = Strings(
     mockCardDareRecreatePhoto = "Recreate this photo with the person to your left",
     mockCardDareCopyPose = "Copy this pose and hold it until your next turn",
 
+    codenamesTurn = "turn",
+    codenamesSet = "set",
+    codenamesShow = "show",
+    codenamesPeekTitle = "Show whose words?",
+    teamPurple = "Purple",
+    teamGreen = "Green",
+    codenamesHintHelp = "Spymasters say a word and its number aloud, then set the number",
+    codenamesAssassinHit = { team -> "$team opened the assassin word and lost" },
+    codenamesWin = { team -> "$team opened all of their words and won!" },
+    playAgain = "play again",
+
     chooseMode = "Choose mode",
     start = "start",
     safe = "Safe",
@@ -529,6 +552,17 @@ val ruStrings = Strings(
     mockCardDareQuestions = "30 секунд говори только вопросами",
     mockCardDareRecreatePhoto = "Повтори это фото с человеком слева от тебя",
     mockCardDareCopyPose = "Скопируй эту позу и держи её до своего следующего хода",
+
+    codenamesTurn = "ход",
+    codenamesSet = "задать",
+    codenamesShow = "показать",
+    codenamesPeekTitle = "Чьи слова показать?",
+    teamPurple = "Фиолетовые",
+    teamGreen = "Салатовые",
+    codenamesHintHelp = "Ведущие называют слово и число вслух, затем задают число",
+    codenamesAssassinHit = { team -> "$team открыли слово-убийцу и проиграли" },
+    codenamesWin = { team -> "$team открыли все свои слова и победили!" },
+    playAgain = "играть ещё",
 
     chooseMode = "Выбери режим",
     start = "начать",

@@ -76,6 +76,7 @@ fun MainScreen(
     env: AppEnvironment,
     onOpenTruthOrDare: () -> Unit = {},
     onOpenTests: () -> Unit = {},
+    onOpenCodeNames: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onPlayPack: (SelectedSpinTouch, ChallengeDeck) -> Unit = { _, _ -> },
     isObscured: Boolean = false,
@@ -123,6 +124,7 @@ fun MainScreen(
                                         when (tile.id) {
                                             CategoryId.TRUTH_OR_DARE -> onOpenTruthOrDare()
                                             CategoryId.TESTS -> onOpenTests()
+                                            CategoryId.CODE_NAMES -> onOpenCodeNames()
                                             else -> comingSoon = tile.id.title(strings)
                                         }
                                     },
