@@ -1,6 +1,7 @@
 package ru.nickzhirnoff2.bulbapp.ui.startgame
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -276,13 +277,19 @@ private fun SafetyPill(title: String, isSelected: Boolean, modifier: Modifier, o
         animationSpec = tween(200),
         label = "safetyFill",
     )
+    val glowStrength by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(200),
+        label = "safetyGlow",
+    )
     Box(
         modifier
             .height(60.dp)
             .optionBackground(
                 fill = fill,
                 cornerRadius = 32.dp,
-                glow = if (isSelected) OptionGlow.Soft else OptionGlow.None,
+                glow = OptionGlow.Soft,
+                glowStrength = glowStrength,
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -371,8 +378,8 @@ private fun TruthDareRow(
     } else {
         RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
     }
-    val glowAlpha by animateColorAsState(
-        targetValue = if (isSelected) Color.White else Color.Transparent,
+    val glowStrength by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
         animationSpec = tween(200),
         label = "rowGlow",
     )
@@ -387,8 +394,8 @@ private fun TruthDareRow(
                 indication = null,
             ) { onToggle(type) }
     ) {
-        if (isSelected) {
-            // Soft purple inset glow of the selected row.
+        // Accent wash, rim and halo of the selected row.
+        if (glowStrength > 0f) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -396,6 +403,7 @@ private fun TruthDareRow(
                         fill = Color.Transparent,
                         cornerRadius = 32.dp,
                         glow = OptionGlow.Soft,
+                        glowStrength = glowStrength,
                     )
             )
         }
@@ -430,6 +438,11 @@ private fun ModeTile(option: SelectedSpinTouch, isSelected: Boolean, modifier: M
     val scale = with(density) {
         if (tileSize.width > 0) tileSize.width.toDp().value / 160f else 1f
     }
+    val glowStrength by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(200),
+        label = "modeGlow",
+    )
 
     Box(
         modifier
@@ -437,7 +450,8 @@ private fun ModeTile(option: SelectedSpinTouch, isSelected: Boolean, modifier: M
             .optionBackground(
                 fill = bulbColors().card,
                 cornerRadius = 32.dp,
-                glow = if (isSelected) OptionGlow.Strong else OptionGlow.None,
+                glow = OptionGlow.Strong,
+                glowStrength = glowStrength,
             )
             .onSizeChanged { tileSize = it }
             .clickable(
