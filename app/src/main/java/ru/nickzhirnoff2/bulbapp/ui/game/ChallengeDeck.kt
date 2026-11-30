@@ -60,6 +60,11 @@ class ChallengeDeck(
         }
     }
 
+    /** Fire-and-forget teardown for the game screen's `onDispose`. */
+    fun finishOnLeave() {
+        scope.launch { runCatching { finish() } }
+    }
+
     /** Flushes the collected events and closes the session on the backend. */
     suspend fun finish() {
         if (finished) return

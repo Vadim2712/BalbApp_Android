@@ -62,7 +62,7 @@ class AppEnvironment private constructor(
                 session = session,
                 avatarStore = AvatarStore(context, scope),
                 authService = MockAuthService(),
-                profileService = MockProfileService(),
+                profileService = MockProfileService(session),
                 truthOrDareService = MockTruthOrDareService(),
                 isMock = true,
             )

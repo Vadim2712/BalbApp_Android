@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -123,11 +124,8 @@ fun ChallengeGameScreen(
 
     LaunchedEffect(deck.currentIndex) { isPhotoExpanded = false }
     // Leaving the game flushes the stats and closes the session on the backend.
-    LaunchedEffect(Unit) {
-        try {
-            deck.finish()
-        } catch (_: Exception) {
-        }
+    DisposableEffect(deck) {
+        onDispose { deck.finishOnLeave() }
     }
 
     val backgroundColor by animateColorAsState(

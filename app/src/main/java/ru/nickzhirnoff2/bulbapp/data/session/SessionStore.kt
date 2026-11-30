@@ -12,7 +12,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import retrofit2.HttpException
 import retrofit2.Retrofit
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -22,6 +21,7 @@ import ru.nickzhirnoff2.bulbapp.data.api.AppJson
 import ru.nickzhirnoff2.bulbapp.data.api.BackendConfig
 import ru.nickzhirnoff2.bulbapp.data.api.RefreshRequestDto
 import ru.nickzhirnoff2.bulbapp.data.api.TokensResponseDto
+import ru.nickzhirnoff2.bulbapp.data.api.refreshClient
 import java.io.IOException
 
 private val Context.sessionDataStore by preferencesDataStore(name = "session")
@@ -53,10 +53,12 @@ class SessionStore(context: Context) {
     private val _isAuthenticated = MutableStateFlow(false)
     val isAuthenticated: StateFlow<Boolean> = _isAuthenticated.asStateFlow()
 
-    /** Minimal client without the authenticator — the refresh call must not recurse. */
+    /** Minimal client without the authenticator — the refresh call must not recurse.
+     *  The gateway interceptor is still needed: on the emulator the Host header
+     *  keeps Traefik routing to the right backend. */
     private val refreshService = Retrofit.Builder()
         .baseUrl(BackendConfig.baseUrl)
-        .client(OkHttpClient())
+        .client(refreshClient)
         .addConverterFactory(AppJson.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(RefreshApi::class.java)

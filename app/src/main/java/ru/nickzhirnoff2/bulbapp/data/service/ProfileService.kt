@@ -42,7 +42,10 @@ class LiveProfileService(
     }
 }
 
-class MockProfileService(private val artificialDelayMs: Long = 300) : ProfileService {
+class MockProfileService(
+    private val session: SessionStore? = null,
+    private val artificialDelayMs: Long = 300,
+) : ProfileService {
 
     override suspend fun fetchCurrentProfile(): UserProfile {
         delay(artificialDelayMs)
@@ -51,5 +54,7 @@ class MockProfileService(private val artificialDelayMs: Long = 300) : ProfileSer
 
     override suspend fun logout() {
         delay(artificialDelayMs)
+        // The mock has no backend to revoke on, but the local session must go.
+        session?.clear()
     }
 }

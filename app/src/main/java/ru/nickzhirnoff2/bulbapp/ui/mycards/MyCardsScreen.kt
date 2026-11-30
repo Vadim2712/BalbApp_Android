@@ -656,32 +656,6 @@ private fun MiniTypePill(title: String, type: CardType, selected: CardType, onSe
     )
 }
 
-@Composable
-private fun TypePill(title: String, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
-    val fill by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFFEFEFEF) else bulbColors().card,
-        animationSpec = tween(200),
-        label = "typeFill",
-    )
-    Box(
-        modifier
-            .height(60.dp)
-            .optionBackground(
-                fill = fill,
-                cornerRadius = 32.dp,
-                glow = if (isSelected) OptionGlow.Soft else OptionGlow.None,
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onSelect,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = bulbColors().text)
-    }
-}
-
 /** JPEG-compresses the picture into the backend's 5 MB budget. */
 private fun prepareUpload(source: Bitmap): ru.nickzhirnoff2.bulbapp.models.CardImage {
     val maxSide = 2048f

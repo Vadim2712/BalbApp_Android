@@ -103,13 +103,6 @@ fun Modifier.gooeyLayer(
     }
 }
 
-private fun Color.toArgbInt(): Int = android.graphics.Color.argb(
-    (alpha * 255f).toInt(),
-    (red * 255f).toInt(),
-    (green * 255f).toInt(),
-    (blue * 255f).toInt(),
-)
-
 /** Panel shape spanning from [panelTop] to the bottom of a layer of [height]. */
 fun topPanelShape(height: Float, panelTop: Float, cornerRadius: Float): GooeyShape =
     GooeyShape.TopRoundedPanel(

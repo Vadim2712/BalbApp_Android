@@ -2,6 +2,7 @@ package ru.nickzhirnoff2.bulbapp
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
@@ -49,7 +50,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             BulbTheme {
                 val scope = rememberCoroutineScope()
-                var useMockBackend by rememberSaveable { mutableStateOf(true) }
+                // Demo runs without a backend: debug starts in mock mode, the
+                // release build always talks to the live API.
+                var useMockBackend by rememberSaveable { mutableStateOf(BuildConfig.DEBUG) }
                 val environment = remember(useMockBackend) {
                     if (useMockBackend) {
                         AppEnvironment.mock(applicationContext, scope)
@@ -100,6 +103,22 @@ private fun AppRoot(
     // Signing in from the flow swaps the root; make sure the overlay is gone.
     LaunchedEffect(isAuthenticated) {
         if (isAuthenticated) authFlowVisible = false
+    }
+
+    // The system back closes the topmost overlay instead of leaving the app.
+    BackHandler(
+        enabled = runningGame != null ||
+            myCardsVisible || profileVisible || startGameVisible ||
+            testGameVisible || authFlowVisible,
+    ) {
+        when {
+            runningGame != null -> runningGame = null
+            myCardsVisible -> myCardsVisible = false
+            profileVisible -> profileVisible = false
+            startGameVisible -> startGameVisible = false
+            testGameVisible -> testGameVisible = false
+            authFlowVisible -> authFlowVisible = false
+        }
     }
 
     Crossfade(
