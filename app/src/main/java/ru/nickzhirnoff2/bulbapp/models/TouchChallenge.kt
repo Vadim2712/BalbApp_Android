@@ -1,6 +1,7 @@
 package ru.nickzhirnoff2.bulbapp.models
 
 import java.util.UUID
+import ru.nickzhirnoff2.bulbapp.ui.i18n.currentStrings
 
 /** Challenge picture: from app assets (previews) or a backend link. */
 sealed interface ChallengeImage {
@@ -39,39 +40,25 @@ data class TouchChallenge(
                 ?: timer(),
         )
 
-        /** Offline deck for previews. */
-        val fixed: List<TouchChallenge> = listOf(
-            TouchChallenge(
-                type = CardType.DARE,
-                text = "Dance like trump 30 seconds",
-                attachment = timer(),
-            ),
-            TouchChallenge(
-                type = CardType.TRUTH,
-                text = "What's a version of yourself you quietly gave up on, " +
-                    "and do you actually miss that person or are you relieved they're gone?",
-                attachment = timer(),
-            ),
-            TouchChallenge(
-                type = CardType.DARE,
-                text = "Recreate this photo with the person to your left",
-                attachment = ChallengeAttachment.Photo(ChallengeImage.Asset("challenge_1")),
-            ),
-            TouchChallenge(
-                type = CardType.TRUTH,
-                text = "Who in this room would you call at 3 a.m. and why?",
-                attachment = timer(),
-            ),
-            TouchChallenge(
-                type = CardType.DARE,
-                text = "Copy this pose and hold it until your next turn",
-                attachment = ChallengeAttachment.Photo(ChallengeImage.Asset("challenge_2")),
-            ),
-            TouchChallenge(
-                type = CardType.DARE,
-                text = "Talk only in questions for 30 seconds",
-                attachment = timer(),
-            ),
-        )
+        /** Offline deck for previews, in the app language. */
+        fun fixed(): List<TouchChallenge> {
+            val s = currentStrings()
+            return listOf(
+                TouchChallenge(type = CardType.DARE, text = s.mockCardDareDance, attachment = timer()),
+                TouchChallenge(type = CardType.TRUTH, text = s.mockCardTruthVersion, attachment = timer()),
+                TouchChallenge(
+                    type = CardType.DARE,
+                    text = s.mockCardDareRecreatePhoto,
+                    attachment = ChallengeAttachment.Photo(ChallengeImage.Asset("challenge_1")),
+                ),
+                TouchChallenge(type = CardType.TRUTH, text = s.mockCardTruthCall, attachment = timer()),
+                TouchChallenge(
+                    type = CardType.DARE,
+                    text = s.mockCardDareCopyPose,
+                    attachment = ChallengeAttachment.Photo(ChallengeImage.Asset("challenge_2")),
+                ),
+                TouchChallenge(type = CardType.DARE, text = s.mockCardDareQuestions, attachment = timer()),
+            )
+        }
     }
 }

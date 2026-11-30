@@ -69,6 +69,9 @@ import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 import ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
+import ru.nickzhirnoff2.bulbapp.core.i18n.AppLanguage
+import ru.nickzhirnoff2.bulbapp.data.LanguageStore
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 
 private val ProfileBackdropLight = Color(0xFFB3B3B3)
 private val PickerTintLight = Color(0xFFF3F3F3)
@@ -95,9 +98,12 @@ private fun fadeColor(): Color = bulbColors().fade
 @Composable
 fun ProfileScreen(
     env: AppEnvironment,
+    languageStore: LanguageStore,
     onClose: () -> Unit,
     onOpenMyCards: () -> Unit,
 ) {
+    val strings = bulbStrings()
+    val language by languageStore.language.collectAsState(initial = AppLanguage.SYSTEM)
     var isAvatarPickerVisible by rememberSaveable { mutableStateOf(false) }
     var resetMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var editingField by remember { mutableStateOf<String?>(null) } // "name" | "email"
@@ -131,14 +137,14 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Profile",
+                    strings.profile,
                     style = Type.sectionHeader,
                     color = bulbColors().text,
                 )
                 Spacer(Modifier.weight(1f))
                 Icon(
                     painterResource(R.drawable.ic_close),
-                    contentDescription = "Close",
+                    contentDescription = strings.close,
                     tint = bulbColors().text.copy(alpha = 0.7f),
                     modifier = Modifier
                         .size(22.dp)
@@ -162,7 +168,7 @@ fun ProfileScreen(
                     ) { isAvatarPickerVisible = true },
                 )
                 Text(
-                    "change",
+                    strings.change,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = StartAccent,
@@ -176,12 +182,18 @@ fun ProfileScreen(
 
             SettingsCard(
                 profile = profile,
+                languageValue = when (language) {
+                    AppLanguage.SYSTEM -> strings.systemLanguage
+                    AppLanguage.ENGLISH -> "English"
+                    AppLanguage.RUSSIAN -> "Русский"
+                },
                 onResetPassword = {
-                    resetMessage = "Password reset isn't available yet. It's coming in one of the next updates."
+                    resetMessage = strings.resetUnavailable
                 },
                 onOpenMyCards = onOpenMyCards,
                 onEditName = { editingField = "name" },
                 onEditEmail = { editingField = "email" },
+                onEditLanguage = { editingField = "lang" },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 34.dp, start = 22.dp, end = 22.dp),
@@ -213,7 +225,7 @@ fun ProfileScreen(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.size(6.dp))
-                Text("Log out", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.Red)
+                Text(strings.logOut, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.Red)
             }
         }
 
@@ -236,18 +248,25 @@ fun ProfileScreen(
 
     if (resetMessage != null) {
         BulbDialog(
-            title = "Reset password",
+            title = strings.resetPassword,
             message = resetMessage.orEmpty(),
             onDismiss = { resetMessage = null },
         )
     }
 
+    if (editingField == "lang") {
+        LanguageDialog(
+            languageStore = languageStore,
+            selected = language,
+            onDismiss = { editingField = null },
+        )
+    }
     if (editingField == "name") {
         EditValueDialog(
-            title = "Change nickname",
-            placeholder = "nickname",
+            title = strings.changeNickname,
+            placeholder = strings.nicknamePlaceholder,
             initialValue = profile?.username.orEmpty(),
-            hint = "3–32 characters, latin letters and digits",
+            hint = strings.nicknameHint,
             isValid = { value ->
                 value.length in 3..32 && value.all { it.code < 128 && it.isLetterOrDigit() }
             },
@@ -259,10 +278,10 @@ fun ProfileScreen(
     }
     if (editingField == "email") {
         EditValueDialog(
-            title = "Change e-mail",
-            placeholder = "you@example.com",
+            title = strings.changeEmail,
+            placeholder = strings.emailPlaceholder,
             initialValue = profile?.email.orEmpty(),
-            hint = "We'll send a 6-digit code here to confirm the new address",
+            hint = strings.emailChangeHint,
             isValid = { value -> value.isPlausibleEmail() },
             onDismiss = { editingField = null },
         ) { value ->
@@ -286,6 +305,7 @@ private fun EditValueDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
+    val strings = bulbStrings()
     var value by remember { mutableStateOf(initialValue) }
     val trimmed = value.trim()
     val canSave = trimmed != initialValue && isValid(trimmed)
@@ -317,7 +337,7 @@ private fun EditValueDialog(
             Spacer(Modifier.height(8.dp))
             Text(
                 if (trimmed.isEmpty()) hint
-                else if (!isValid(trimmed)) "Doesn't match the requirements yet"
+                else if (!isValid(trimmed)) strings.doesntMatchYet
                 else hint,
                 fontSize = 13.sp,
                 color = if (trimmed.isNotEmpty() && !isValid(trimmed)) {
@@ -347,12 +367,15 @@ private fun rememberCoroutineScopeCompat() = androidx.compose.runtime.rememberCo
 @Composable
 private fun SettingsCard(
     profile: UserProfile?,
+    languageValue: String,
     onResetPassword: () -> Unit,
     onOpenMyCards: () -> Unit,
     onEditName: () -> Unit,
     onEditEmail: () -> Unit,
+    onEditLanguage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = bulbStrings()
     val shape = RoundedCornerShape(32.dp)
     Column(
         modifier
@@ -360,13 +383,15 @@ private fun SettingsCard(
             .background(bulbColors().card)
             .glossyInnerShadows(cornerRadius = 32.dp)
     ) {
-        SettingsRow(R.drawable.ic_person, "Name", value = profile?.username.orEmpty(), onClick = onEditName)
+        SettingsRow(R.drawable.ic_person, strings.name, value = profile?.username.orEmpty(), onClick = onEditName)
         Divider()
-        SettingsRow(R.drawable.ic_email, "Email", value = profile?.email.orEmpty(), onClick = onEditEmail)
+        SettingsRow(R.drawable.ic_email, strings.email, value = profile?.email.orEmpty(), onClick = onEditEmail)
         Divider()
-        SettingsRow(R.drawable.ic_key, "Reset password", onClick = onResetPassword)
+        SettingsRow(R.drawable.ic_key, strings.resetPassword, onClick = onResetPassword)
         Divider()
-        SettingsRow(R.drawable.ic_cards, "My cards", onClick = onOpenMyCards)
+        SettingsRow(R.drawable.ic_cards, strings.myCards, onClick = onOpenMyCards)
+        Divider()
+        SettingsRow(R.drawable.ic_language, strings.language, value = languageValue, onClick = onEditLanguage)
     }
 }
 
@@ -626,4 +651,70 @@ private fun iconDrawable(icon: AvatarIcon): Int = when (icon) {
     AvatarIcon.DAISY -> R.drawable.avatar_daisy
     AvatarIcon.MUSHROOM -> R.drawable.avatar_mushroom
     AvatarIcon.MANEKI -> R.drawable.avatar_maneki
+}
+
+
+/** In-app language picker: tapping a row applies it immediately and closes. */
+@Composable
+private fun LanguageDialog(
+    languageStore: LanguageStore,
+    selected: AppLanguage,
+    onDismiss: () -> Unit,
+) {
+    val strings = bulbStrings()
+    val scope = rememberCoroutineScopeCompat()
+
+    BulbDialog(
+        title = strings.language,
+        confirmLabel = strings.cancelAction,
+        onDismiss = onDismiss,
+    ) {
+        Spacer(Modifier.height(14.dp))
+        LanguageOption(strings.systemLanguage, selected == AppLanguage.SYSTEM) {
+            scope.launch { languageStore.set(AppLanguage.SYSTEM) }
+            onDismiss()
+        }
+        LanguageOption("English", selected == AppLanguage.ENGLISH) {
+            scope.launch { languageStore.set(AppLanguage.ENGLISH) }
+            onDismiss()
+        }
+        LanguageOption("Русский", selected == AppLanguage.RUSSIAN) {
+            scope.launch { languageStore.set(AppLanguage.RUSSIAN) }
+            onDismiss()
+        }
+    }
+}
+
+/** One selectable row of the language picker. */
+@Composable
+private fun LanguageOption(title: String, isSelected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isSelected) bulbColors().fieldFocus else Color.Transparent)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onSelect,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            color = bulbColors().text,
+            modifier = Modifier.weight(1f),
+        )
+        if (isSelected) {
+            Icon(
+                painterResource(R.drawable.ic_check_circle),
+                contentDescription = null,
+                tint = StartAccent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
 }

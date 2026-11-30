@@ -65,6 +65,7 @@ import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 
 /** Per-question state of the tests game. */
 class TestGameSession(questions: List<TestQuestion>) {
@@ -108,7 +109,8 @@ class TestGameSession(questions: List<TestQuestion>) {
  */
 @Composable
 fun TestGameScreen(onDismiss: () -> Unit) {
-    val session = remember { TestGameSession(TestQuestion.mocks) }
+    val strings = bulbStrings()
+    val session = remember(strings) { TestGameSession(TestQuestion.mocks()) }
     var showResult by remember { mutableStateOf(false) }
 
     if (showResult) {
@@ -154,12 +156,12 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_chevron_left),
-                        contentDescription = "Exit",
+                        contentDescription = strings.exit,
                         tint = bulbColors().text.copy(alpha = 0.7f),
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.size(3.dp))
-                    Text("Exit", fontSize = 16.sp, color = bulbColors().text.copy(alpha = 0.7f))
+                    Text(strings.exit, fontSize = 16.sp, color = bulbColors().text.copy(alpha = 0.7f))
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -234,7 +236,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                         )
                         Spacer(Modifier.size(4.dp))
                         Text(
-                            "back",
+                            strings.backButton,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Medium,
                             color = bulbColors().text.copy(alpha = 0.51f),
@@ -258,7 +260,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        if (session.isLast) "finish" else "next",
+                        if (session.isLast) strings.finishButton else strings.nextButton,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,

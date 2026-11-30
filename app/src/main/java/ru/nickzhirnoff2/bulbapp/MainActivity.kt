@@ -1,6 +1,7 @@
 package ru.nickzhirnoff2.bulbapp
 
 import android.os.Bundle
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -31,7 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.nickzhirnoff2.bulbapp.core.haptics.Haptics
 import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
+import ru.nickzhirnoff2.bulbapp.core.i18n.AppLanguage
+import ru.nickzhirnoff2.bulbapp.core.i18n.AppLanguageHolder
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
+import ru.nickzhirnoff2.bulbapp.data.LanguageStore
+import ru.nickzhirnoff2.bulbapp.ui.i18n.LocalStrings
+import ru.nickzhirnoff2.bulbapp.ui.i18n.stringsFor
 import ru.nickzhirnoff2.bulbapp.ui.auth.AuthFlowScreen
 import ru.nickzhirnoff2.bulbapp.ui.login.LoginScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
@@ -67,8 +73,30 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val haptics = remember { Haptics(applicationContext) }
-                CompositionLocalProvider(LocalHaptics provides haptics) {
-                    AppRoot(environment, useMockBackend, onToggleMock = { useMockBackend = !useMockBackend })
+
+                // In-app language: the stored choice, SYSTEM follows the device locale.
+                val languageStore = remember { LanguageStore(applicationContext) }
+                var language by remember { mutableStateOf(AppLanguage.SYSTEM) }
+                LaunchedEffect(languageStore) {
+                    languageStore.language.collect {
+                        language = it
+                        AppLanguageHolder.update(it, Locale.getDefault().language)
+                    }
+                }
+                val strings = remember(language) {
+                    stringsFor(language.resolve(Locale.getDefault().language))
+                }
+
+                CompositionLocalProvider(
+                    LocalHaptics provides haptics,
+                    LocalStrings provides strings,
+                ) {
+                    AppRoot(
+                        environment,
+                        useMockBackend,
+                        languageStore = languageStore,
+                        onToggleMock = { useMockBackend = !useMockBackend },
+                    )
                 }
             }
         }
@@ -93,6 +121,7 @@ class MainActivity : ComponentActivity() {
 private fun AppRoot(
     environment: AppEnvironment,
     useMockBackend: Boolean,
+    languageStore: LanguageStore,
     onToggleMock: () -> Unit,
 ) {
     var isRestored by remember { mutableStateOf(false) }
@@ -162,6 +191,7 @@ private fun AppRoot(
                 ) {
                     ProfileScreen(
                         env = environment,
+                        languageStore = languageStore,
                         onClose = { profileVisible = false },
                         onOpenMyCards = { myCardsVisible = true },
                     )

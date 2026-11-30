@@ -43,16 +43,10 @@ import ru.nickzhirnoff2.bulbapp.ui.components.GooeyShape
 import ru.nickzhirnoff2.bulbapp.ui.components.gooeyLayer
 import ru.nickzhirnoff2.bulbapp.ui.components.rememberMultitouchState
 import ru.nickzhirnoff2.bulbapp.ui.components.multitouch
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
-
-private val typingPhrases = listOf(
-    "break the ice",
-    "when was last time u cried?",
-    "what makes you happy?",
-    "tell me a secret",
-)
 
 /**
  * Start screen: the violet canvas where every finger melts into gooey white
@@ -65,6 +59,7 @@ fun LoginScreen(
     useMockBackend: Boolean = false,
     onToggleMock: () -> Unit = {},
 ) {
+    val strings = bulbStrings()
     val haptics = LocalHaptics.current
     val multitouch = rememberMultitouchState()
     var panelTopPx by remember { mutableStateOf<Float?>(null) }
@@ -127,7 +122,7 @@ fun LoginScreen(
                     )
             ) {
                 BulbButton(
-                    title = "Continue with Email",
+                    title = strings.continueWithEmail,
                     onClick = onOpenAuthFlow,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -162,12 +157,13 @@ fun LoginScreen(
 /** Types the ice-breaking phrases character by character, cursor blinking. */
 @Composable
 private fun TypingHeader(modifier: Modifier = Modifier) {
+    val strings = bulbStrings()
     var displayed by remember { mutableStateOf("") }
     var cursorVisible by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(strings) {
         while (true) {
-            for (phrase in typingPhrases) {
+            for (phrase in strings.typingPhrases) {
                 for (end in 1..phrase.length) {
                     displayed = phrase.take(end)
                     delay(70)

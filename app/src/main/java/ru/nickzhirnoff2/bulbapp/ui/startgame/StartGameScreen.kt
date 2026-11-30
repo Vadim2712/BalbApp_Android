@@ -64,6 +64,7 @@ import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 
 /**
  * "Choose mode": the example deck, the Safe/Wild filter, the Truth/Dare rows
@@ -81,6 +82,7 @@ fun StartGameScreen(
     var isStarting by rememberSaveable { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val strings = bulbStrings()
 
     fun startGame() {
         if (selectedTypes.isEmpty() || isStarting) return
@@ -97,15 +99,14 @@ fun StartGameScreen(
                     batch.sessionId?.let { id ->
                         runCatching { env.truthOrDareService.endSession(id) }
                     }
-                    errorMessage = "There are no cards for these settings yet. " +
-                        "Try other ones or add your own in Profile → My cards."
+                    errorMessage = strings.noCardsError
                 } else {
                     onGameStarted(mode, ChallengeDeck(batch, env.truthOrDareService, scope))
                 }
             } catch (e: ApiError) {
-                errorMessage = e.displayMessage
+                errorMessage = e.displayMessage()
             } catch (e: Exception) {
-                errorMessage = "Something went wrong. Please try again."
+                errorMessage = strings.somethingWentWrong
             }
             isStarting = false
         }
@@ -120,7 +121,7 @@ fun StartGameScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Column(Modifier.padding(horizontal = 30.dp)) {
-            Header("Choose mode", onClose = onClose, modifier = Modifier.padding(top = 13.dp))
+            Header(strings.chooseMode, onClose = onClose, modifier = Modifier.padding(top = 13.dp))
 
             ExampleCardsView(Modifier.padding(top = 49.dp))
 
@@ -143,7 +144,7 @@ fun StartGameScreen(
             )
 
             BulbButton(
-                title = "start",
+                title = strings.start,
                 enabled = selectedTypes.isNotEmpty(),
                 isLoading = isStarting,
                 height = 52.dp,
@@ -157,7 +158,7 @@ fun StartGameScreen(
 
     if (errorMessage != null) {
         BulbDialog(
-            title = "Can't start the game",
+            title = strings.cantStartTitle,
             message = errorMessage.orEmpty(),
             onDismiss = { errorMessage = null },
         )
@@ -166,6 +167,7 @@ fun StartGameScreen(
 
 @Composable
 private fun Header(title: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val strings = bulbStrings()
     Box(
         modifier
             .fillMaxWidth()
@@ -186,7 +188,7 @@ private fun Header(title: String, onClose: () -> Unit, modifier: Modifier = Modi
         ) {
             Image(
                 painterResource(R.drawable.ic_close),
-                contentDescription = "Close",
+                contentDescription = strings.close,
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
                     bulbColors().text.copy(alpha = 0.7f)
                 ),
@@ -199,6 +201,7 @@ private fun Header(title: String, onClose: () -> Unit, modifier: Modifier = Modi
 /** The fixed example deck peeking above the settings. */
 @Composable
 private fun ExampleCardsView(modifier: Modifier = Modifier) {
+    val strings = bulbStrings()
     val colors = bulbColors()
     val greenGlow = Color(171, 215, 60)
 
@@ -210,8 +213,7 @@ private fun ExampleCardsView(modifier: Modifier = Modifier) {
                 .padding(top = 2.dp)
         ) {
             ExampleCard(
-                text = "Dance the Trump dance without music for 30 seconds " +
-                    "and then imitate his manner of speaking in the next round.",
+                text = strings.exampleDareText,
                 fontSize = 17.sp,
                 border = StartAccent.copy(alpha = 0.8f),
                 glowColor = StartAccent.copy(alpha = 0.4f),
@@ -219,7 +221,7 @@ private fun ExampleCardsView(modifier: Modifier = Modifier) {
             )
         }
         ExampleCard(
-            text = "Why are pyramids that shape — is it to stop homeless people sleeping on them?",
+            text = strings.exampleTruthText,
             fontSize = 18.sp,
             // In the dark theme the border takes over the green glow of the light one.
             border = if (colors.isDark) greenGlow.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.6f),
@@ -263,9 +265,10 @@ private fun ExampleCard(
 /** Safe / Wild pills. */
 @Composable
 private fun SafetyModeView(selection: SafetyMode, onSelect: (SafetyMode) -> Unit) {
+    val strings = bulbStrings()
     Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-        SafetyPill("Safe", selection == SafetyMode.SAFE, Modifier.weight(1f)) { onSelect(SafetyMode.SAFE) }
-        SafetyPill("Wild", selection == SafetyMode.WILD, Modifier.weight(1f)) { onSelect(SafetyMode.WILD) }
+        SafetyPill(strings.safe, selection == SafetyMode.SAFE, Modifier.weight(1f)) { onSelect(SafetyMode.SAFE) }
+        SafetyPill(strings.wild, selection == SafetyMode.WILD, Modifier.weight(1f)) { onSelect(SafetyMode.WILD) }
     }
 }
 
@@ -315,6 +318,7 @@ private fun TruthDareView(
     onToggle: (CardType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = bulbStrings()
     val shape = RoundedCornerShape(32.dp)
     val colors = bulbColors()
     Column(
@@ -326,7 +330,7 @@ private fun TruthDareView(
     ) {
         TruthDareRow(
             type = CardType.TRUTH,
-            title = "Truth",
+            title = strings.truth,
             isSelected = CardType.TRUTH in selectedTypes,
             onToggle = onToggle,
             topRounded = true,
@@ -349,7 +353,7 @@ private fun TruthDareView(
 
         TruthDareRow(
             type = CardType.DARE,
-            title = "Dare",
+            title = strings.dare,
             isSelected = CardType.DARE in selectedTypes,
             onToggle = onToggle,
             topRounded = false,
@@ -432,6 +436,7 @@ private fun TouchSpinView(selected: SelectedSpinTouch, onSelect: (SelectedSpinTo
 
 @Composable
 private fun ModeTile(option: SelectedSpinTouch, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
+    val strings = bulbStrings()
     var tileSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     // Artwork positions are taken from a 160pt reference tile — scale in dp.
@@ -492,7 +497,7 @@ private fun ModeTile(option: SelectedSpinTouch, isSelected: Boolean, modifier: M
             }
 
             Text(
-                option.title,
+                if (option == SelectedSpinTouch.TOUCH) strings.touch else strings.spin,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Medium,
                 color = bulbColors().text,

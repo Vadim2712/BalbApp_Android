@@ -81,6 +81,10 @@ import ru.nickzhirnoff2.bulbapp.ui.theme.TruthCard
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
 import kotlin.math.max
 import kotlin.math.min
+import ru.nickzhirnoff2.bulbapp.core.i18n.AppLanguageHolder
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
+import ru.nickzhirnoff2.bulbapp.ui.i18n.currentStrings
+import ru.nickzhirnoff2.bulbapp.models.CardLocale
 
 /**
  * The player's own truth-or-dare cards: moderation status, deletion and the
@@ -91,6 +95,7 @@ fun MyCardsScreen(
     service: TruthOrDareService,
     onClose: () -> Unit,
 ) {
+    val strings = bulbStrings()
     val scope = rememberCoroutineScope()
     var cards by remember { mutableStateOf(listOf<Card>()) }
     var total by rememberSaveable { mutableStateOf(0) }
@@ -108,9 +113,9 @@ fun MyCardsScreen(
                 total = page.total
                 errorMessage = null
             } catch (e: ApiError) {
-                errorMessage = e.displayMessage
+                errorMessage = e.displayMessage()
             } catch (_: Exception) {
-                errorMessage = "Something went wrong"
+                errorMessage = currentStrings().somethingWentWrong
             }
             isLoading = false
         }
@@ -159,14 +164,14 @@ fun MyCardsScreen(
                 .height(44.dp)
         ) {
             Text(
-                "Cards ${cards.size}",
+                strings.cardsHeader(cards.size),
                 style = Type.sectionHeader,
                 color = bulbColors().text,
                 modifier = Modifier.align(Alignment.Center),
             )
             Icon(
                 painterResource(R.drawable.ic_close),
-                contentDescription = "Close",
+                contentDescription = strings.close,
                 tint = bulbColors().text.copy(alpha = 0.7f),
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -210,7 +215,7 @@ fun MyCardsScreen(
         }
 
         BulbButton(
-            title = "New Truth or Dare",
+            title = strings.newCardTitle,
             iconRes = R.drawable.ic_plus,
             height = 52.dp,
             modifier = Modifier
@@ -234,11 +239,11 @@ fun MyCardsScreen(
 
     if (cardToDelete != null) {
         BulbDialog(
-            title = "Delete this card?",
-            message = "It will disappear from games for everyone.",
-            confirmLabel = "Delete",
+            title = strings.deleteCardTitle,
+            message = strings.deleteCardMessage,
+            confirmLabel = strings.delete,
             isDanger = true,
-            secondaryLabel = "Cancel",
+            secondaryLabel = strings.cancel,
             onDismiss = { cardToDelete = null },
             onConfirm = {
                 cardToDelete?.let { delete(it) }
@@ -255,6 +260,7 @@ private fun Placeholder(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = bulbStrings()
     Box(modifier, contentAlignment = Alignment.Center) {
         when {
             isLoading -> androidx.compose.material3.CircularProgressIndicator(
@@ -273,7 +279,7 @@ private fun Placeholder(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    "Try again",
+                    strings.tryAgain,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = StartAccent,
@@ -285,12 +291,12 @@ private fun Placeholder(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "No cards yet",
+                    strings.noCardsYet,
                     style = Type.sectionHeader,
                     color = bulbColors().text,
                 )
                 Text(
-                    "Write your own truth or dare. After moderation it will show up in other players' games.",
+                    strings.noCardsHint,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 22.sp,
@@ -365,10 +371,11 @@ private fun TypeChip(type: CardType) {
 
 @Composable
 private fun ModerationBadge(intensity: CardIntensity) {
+    val s = bulbStrings()
     val label = when (intensity) {
-        CardIntensity.PENDING -> "On review"
-        CardIntensity.SAFE -> "Safe"
-        CardIntensity.WILD -> "Wild"
+        CardIntensity.PENDING -> s.onReview
+        CardIntensity.SAFE -> s.badgeSafe
+        CardIntensity.WILD -> s.badgeWild
     }
     Text(
         label,
@@ -388,6 +395,7 @@ fun CreateCardScreen(
     onCreated: (Card) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strings = bulbStrings()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var text by rememberSaveable { mutableStateOf("") }
@@ -421,12 +429,17 @@ fun CreateCardScreen(
                 val upload = photo?.let { bitmap ->
                     withContext(Dispatchers.IO) { prepareUpload(bitmap) }
                 }
-                val card = service.createCard(text = trimmed, type = type, image = upload)
+                val card = service.createCard(
+                        text = trimmed,
+                        type = type,
+                        image = upload,
+                        locale = CardLocale.from(AppLanguageHolder.effectiveTag),
+                    )
                 onCreated(card)
             } catch (e: ApiError) {
-                errorMessage = e.displayMessage
+                errorMessage = e.displayMessage()
             } catch (_: Exception) {
-                errorMessage = "Something went wrong. Please try again."
+                errorMessage = currentStrings().somethingWentWrong
             }
             isPublishing = false
         }
@@ -446,7 +459,7 @@ fun CreateCardScreen(
                     .height(44.dp)
             ) {
                 Text(
-                    "New Truth or Dare",
+                    strings.newCardTitle,
                     style = Type.sectionHeader,
                     color = bulbColors().text,
                     modifier = Modifier.align(Alignment.Center),
@@ -504,8 +517,8 @@ fun CreateCardScreen(
                                 tint = bulbColors().text.copy(alpha = 0.4f),
                                 modifier = Modifier.size(18.dp),
                             )
-                            MiniTypePill("truth", CardType.TRUTH, type) { type = CardType.TRUTH }
-                            MiniTypePill("dare", CardType.DARE, type) { type = CardType.DARE }
+                            MiniTypePill(strings.truthChip, CardType.TRUTH, type) { type = CardType.TRUTH }
+                            MiniTypePill(strings.dareChip, CardType.DARE, type) { type = CardType.DARE }
                             Spacer(Modifier.weight(1f))
                             Text(
                                 "${text.length}/${CardLimits.TEXT_MAX}",
@@ -518,7 +531,7 @@ fun CreateCardScreen(
                     }
                     if (text.isEmpty()) {
                         Text(
-                            if (type == CardType.TRUTH) "Ask something honest…" else "Dare them to…",
+                            if (type == CardType.TRUTH) strings.truthPlaceholder else strings.darePlaceholder,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             color = bulbColors().text.copy(alpha = 0.35f),
@@ -543,7 +556,7 @@ fun CreateCardScreen(
                         )
                         Icon(
                             painterResource(R.drawable.ic_close),
-                            contentDescription = "Remove photo",
+                            contentDescription = strings.removePhoto,
                             tint = Color.White,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
@@ -579,7 +592,7 @@ fun CreateCardScreen(
                             )
                             Spacer(Modifier.size(8.dp))
                             Text(
-                                "Add image",
+                                strings.addImage,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = bulbColors().text,
@@ -589,7 +602,7 @@ fun CreateCardScreen(
                 }
 
                 Text(
-                    "Cards are checked by moderators before they show up in other players' games.",
+                    strings.moderationNote,
                     fontSize = 14.sp,
                     color = bulbColors().text.copy(alpha = 0.5f),
                     textAlign = TextAlign.Center,
@@ -599,7 +612,7 @@ fun CreateCardScreen(
         }
 
         BulbButton(
-            title = "save",
+            title = strings.save,
             enabled = trimmed.length in CardLimits.TEXT_MIN..CardLimits.TEXT_MAX,
             isLoading = isPublishing,
             height = 52.dp,
@@ -614,7 +627,7 @@ fun CreateCardScreen(
 
     if (errorMessage != null) {
         BulbDialog(
-            title = "Couldn't publish the card",
+            title = strings.publishErrorTitle,
             message = errorMessage.orEmpty(),
             onDismiss = { errorMessage = null },
         )

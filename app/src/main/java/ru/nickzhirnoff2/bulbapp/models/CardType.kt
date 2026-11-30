@@ -44,7 +44,10 @@ enum class CardLocale(val raw: String) {
 
     companion object {
         /** Device language when the backend supports it, English otherwise. */
-        fun current(): CardLocale =
-            entries.firstOrNull { it.raw == Locale.getDefault().language.lowercase() } ?: EN
+        fun current(): CardLocale = from(Locale.getDefault().language.lowercase())
+
+        /** The app language tag ("en"/"ru") when supported, English otherwise. */
+        fun from(tag: String): CardLocale =
+            entries.firstOrNull { it.raw == tag.lowercase() } ?: EN
     }
 }

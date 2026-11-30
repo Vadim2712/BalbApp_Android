@@ -30,21 +30,24 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
+import ru.nickzhirnoff2.bulbapp.ui.i18n.Strings
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
+import androidx.compose.runtime.remember
 
 private const val AUTO_ADVANCE_MILLIS = 3000L
 
 private data class HeroSlide(val imageRes: Int, val title: String, val style: TextStyle)
 
-private val heroSlides = listOf(
+private fun heroSlides(s: Strings): List<HeroSlide> = listOf(
     HeroSlide(
         imageRes = R.drawable.main_image_1,
-        title = "What's your\nvillain era rating?",
+        title = s.heroVillainTitle,
         // The hero display face falls back to a heavy default like the design.
         style = Type.heroDisplay,
     ),
     HeroSlide(
         imageRes = R.drawable.main_image_2,
-        title = "What is the likelihood that you will be replaced by AI?",
+        title = s.heroAiTitle,
         style = TextStyle(fontSize = 24.sp, lineHeight = 30.sp),
     ),
 )
@@ -55,12 +58,14 @@ private val heroSlides = listOf(
  */
 @Composable
 fun HeroCarousel(modifier: Modifier = Modifier) {
-    val pagerState = rememberPagerState(pageCount = { heroSlides.size })
+    val strings = bulbStrings()
+    val slides = remember(strings) { heroSlides(strings) }
+    val pagerState = rememberPagerState(pageCount = { slides.size })
 
     LaunchedEffect(pagerState) {
         while (true) {
             delay(AUTO_ADVANCE_MILLIS)
-            val next = (pagerState.currentPage + 1) % heroSlides.size
+            val next = (pagerState.currentPage + 1) % slides.size
             pagerState.animateScrollToPage(next)
         }
     }
@@ -70,7 +75,7 @@ fun HeroCarousel(modifier: Modifier = Modifier) {
             state = pagerState,
             modifier = Modifier.fillMaxWidth().height(537.dp),
         ) { page ->
-            val slide = heroSlides[page]
+            val slide = slides[page]
             Box(Modifier.fillMaxSize()) {
                 Image(
                     painterResource(slide.imageRes),
@@ -104,7 +109,7 @@ fun HeroCarousel(modifier: Modifier = Modifier) {
         }
         // Sits above the category sheet that overlaps the carousel bottom.
         PageIndicator(
-            pageCount = heroSlides.size,
+            pageCount = slides.size,
             currentPage = pagerState.currentPage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

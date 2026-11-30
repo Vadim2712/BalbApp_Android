@@ -1,5 +1,7 @@
 package ru.nickzhirnoff2.bulbapp.models
 
+import ru.nickzhirnoff2.bulbapp.ui.i18n.currentStrings
+
 /**
  * A statement in the Tests game: the player answers by dragging the stick
  * around the dot field.
@@ -10,12 +12,8 @@ data class TestQuestion(
 ) {
     companion object {
         // TODO: fetch from the backend once the Tests API exists.
-        val mocks: List<TestQuestion> = listOf(
-            TestQuestion(1, "Женщины должны вступать в лесбийские отношения, чтобы противостоять патриархату"),
-            TestQuestion(2, "Деньги важнее любви"),
-            TestQuestion(3, "Ревность — признак настоящих чувств"),
-            TestQuestion(4, "Дружба между мужчиной и женщиной невозможна"),
-            TestQuestion(5, "Лучше горькая правда, чем сладкая ложь"),
-        )
+        /** Offline deck in the current app language. */
+        fun mocks(): List<TestQuestion> = currentStrings().testQuestions
+            .mapIndexed { index, text -> TestQuestion(index + 1, text) }
     }
 }

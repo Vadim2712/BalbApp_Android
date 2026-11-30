@@ -17,7 +17,7 @@ enum class SafetyMode {
 }
 
 /** The game mode tile: Touch (fingers) or Spin (bottle). */
-enum class SelectedSpinTouch(val title: String) {
-    TOUCH("Touch"),
-    SPIN("Spin"),
+enum class SelectedSpinTouch {
+    TOUCH,
+    SPIN,
 }

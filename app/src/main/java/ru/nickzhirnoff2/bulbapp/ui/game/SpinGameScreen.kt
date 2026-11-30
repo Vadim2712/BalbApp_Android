@@ -29,6 +29,7 @@ import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 
 import kotlin.math.abs
 import kotlin.math.exp
+import ru.nickzhirnoff2.bulbapp.ui.i18n.currentStrings
 
 /** How many degrees the bottle turns per dragged pixel. */
 private const val DRAG_SENSITIVITY = 0.45f
@@ -111,7 +112,7 @@ fun SpinGameScreen(deck: ChallengeDeck, onDismiss: () -> Unit) {
         ) {
             Image(
                 painterResource(R.drawable.bottle),
-                contentDescription = "Bottle",
+                contentDescription = currentStrings().bottle,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth(0.85f)

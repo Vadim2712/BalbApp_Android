@@ -51,6 +51,7 @@ import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
 import ru.nickzhirnoff2.bulbapp.data.service.AuthLimits
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackgroundButCateg
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
@@ -126,6 +127,7 @@ fun AuthFlowScreen(env: AppEnvironment, onClose: () -> Unit, modifier: Modifier 
 
 @Composable
 fun EmailEntryScreen(viewModel: AuthFlowViewModel, onClose: () -> Unit) {
+    val strings = bulbStrings()
     var email by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -135,8 +137,8 @@ fun EmailEntryScreen(viewModel: AuthFlowViewModel, onClose: () -> Unit) {
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     AuthScreenScaffold(
-        title = "What's your e-mail?",
-        subtitle = AnnotatedString("We'll send a 6-digit code to confirm it's you."),
+        title = strings.authEmailTitle,
+        subtitle = AnnotatedString(strings.authEmailSubtitle),
         showsBack = false,
         errorMessage = viewModel.errorMessage,
         onBack = {},
@@ -145,7 +147,7 @@ fun EmailEntryScreen(viewModel: AuthFlowViewModel, onClose: () -> Unit) {
             AuthTextField(
                 value = email,
                 onValueChange = { email = it; viewModel.clearError() },
-                placeholder = "you@example.com",
+                placeholder = strings.emailPlaceholder,
                 icon = ru.nickzhirnoff2.bulbapp.R.drawable.ic_email,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
@@ -163,12 +165,12 @@ fun EmailEntryScreen(viewModel: AuthFlowViewModel, onClose: () -> Unit) {
         footer = {
             Column {
                 BulbButton(
-                    title = "Continue",
+                    title = strings.continueButton,
                     enabled = isValid,
                     isLoading = viewModel.isLoading,
                 ) { viewModel.sendCode(trimmed) }
                 Spacer(Modifier.height(18.dp))
-                AuthLinkRow("Already have an account?", "Log in") {
+                AuthLinkRow(strings.haveAccountPrompt, strings.logInLink) {
                     viewModel.pushLogin(trimmed)
                 }
             }
@@ -178,6 +180,7 @@ fun EmailEntryScreen(viewModel: AuthFlowViewModel, onClose: () -> Unit) {
 
 @Composable
 fun LoginPasswordScreen(viewModel: AuthFlowViewModel, initialEmail: String, onClose: () -> Unit) {
+    val strings = bulbStrings()
     var email by rememberSaveable { mutableStateOf(initialEmail) }
     var password by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -190,8 +193,8 @@ fun LoginPasswordScreen(viewModel: AuthFlowViewModel, initialEmail: String, onCl
     }
 
     AuthScreenScaffold(
-        title = "Welcome back",
-        subtitle = AnnotatedString("Log in to keep playing."),
+        title = strings.welcomeBackTitle,
+        subtitle = AnnotatedString(strings.welcomeBackSubtitle),
         errorMessage = viewModel.errorMessage,
         onBack = { viewModel.pop() },
         onClose = onClose,
@@ -200,7 +203,7 @@ fun LoginPasswordScreen(viewModel: AuthFlowViewModel, initialEmail: String, onCl
                 AuthTextField(
                     value = email,
                     onValueChange = { email = it; viewModel.clearError() },
-                    placeholder = "E-mail",
+                    placeholder = strings.emailField,
                     icon = ru.nickzhirnoff2.bulbapp.R.drawable.ic_email,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
@@ -213,7 +216,7 @@ fun LoginPasswordScreen(viewModel: AuthFlowViewModel, initialEmail: String, onCl
                 AuthTextField(
                     value = password,
                     onValueChange = { password = it; viewModel.clearError() },
-                    placeholder = "Password",
+                    placeholder = strings.passwordField,
                     icon = ru.nickzhirnoff2.bulbapp.R.drawable.ic_lock,
                     isSecure = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
@@ -228,7 +231,7 @@ fun LoginPasswordScreen(viewModel: AuthFlowViewModel, initialEmail: String, onCl
         },
         footer = {
             BulbButton(
-                title = "Log in",
+                title = strings.logInButton,
                 enabled = isValid,
                 isLoading = viewModel.isLoading,
             ) { viewModel.loginWithPassword(trimmed, password) }
@@ -238,6 +241,7 @@ fun LoginPasswordScreen(viewModel: AuthFlowViewModel, initialEmail: String, onCl
 
 @Composable
 fun OtpCodeScreen(viewModel: AuthFlowViewModel, email: String, onClose: () -> Unit) {
+    val strings = bulbStrings()
     var code by rememberSaveable { mutableStateOf("") }
     var resendAt by rememberSaveable {
         mutableLongStateOf(System.currentTimeMillis() + RESEND_COOLDOWN_SECONDS * 1000L)
@@ -266,8 +270,8 @@ fun OtpCodeScreen(viewModel: AuthFlowViewModel, email: String, onClose: () -> Un
     val remaining = ((resendAt - nowTick) / 1000L).coerceAtLeast(0L).toInt()
 
     AuthScreenScaffold(
-        title = "Check your e-mail",
-        subtitle = authSubtitle("Enter the 6-digit code we sent to ", email),
+        title = strings.checkEmailTitle,
+        subtitle = authSubtitle(strings.otpSentPrefix, email),
         step = StepProgress(1, 3),
         errorMessage = viewModel.errorMessage,
         onBack = { viewModel.pop() },
@@ -289,7 +293,7 @@ fun OtpCodeScreen(viewModel: AuthFlowViewModel, email: String, onClose: () -> Un
 
                 if (remaining > 0) {
                     Text(
-                        "Send a new code in 0:%02d".format(remaining),
+                        strings.sendNewCodeIn(remaining),
                         fontSize = 15.sp,
                         color = TextPrimary.copy(alpha = 0.45f),
                         style = TextStyle(fontFeatureSettings = "tnum"),
@@ -297,7 +301,7 @@ fun OtpCodeScreen(viewModel: AuthFlowViewModel, email: String, onClose: () -> Un
                         textAlign = TextAlign.Center,
                     )
                 } else {
-                    AuthLinkRow("Didn't get a code?", "Send again") {
+                    AuthLinkRow(strings.didntGetCode, strings.sendAgainLink) {
                         code = ""
                         resendAt = System.currentTimeMillis() + RESEND_COOLDOWN_SECONDS * 1000L
                         viewModel.resendCode(email)
@@ -307,7 +311,7 @@ fun OtpCodeScreen(viewModel: AuthFlowViewModel, email: String, onClose: () -> Un
         },
         footer = {
             BulbButton(
-                title = "Continue",
+                title = strings.continueButton,
                 enabled = code.length == OTP_LENGTH,
                 isLoading = viewModel.isLoading,
             ) { viewModel.verifyCode(email, code) }
@@ -376,6 +380,7 @@ private fun OtpBoxes(
 
 @Composable
 fun CreatePasswordScreen(viewModel: AuthFlowViewModel, email: String, setupToken: String, onClose: () -> Unit) {
+    val strings = bulbStrings()
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -390,8 +395,8 @@ fun CreatePasswordScreen(viewModel: AuthFlowViewModel, email: String, setupToken
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     AuthScreenScaffold(
-        title = "Create a password",
-        subtitle = AnnotatedString("You'll use it to log in next time."),
+        title = strings.createPasswordTitle,
+        subtitle = AnnotatedString(strings.createPasswordSubtitle),
         step = StepProgress(2, 3),
         errorMessage = viewModel.errorMessage,
         onBack = { viewModel.pop() },
@@ -401,7 +406,7 @@ fun CreatePasswordScreen(viewModel: AuthFlowViewModel, email: String, setupToken
                 AuthTextField(
                     value = password,
                     onValueChange = { password = it; viewModel.clearError() },
-                    placeholder = "Password",
+                    placeholder = strings.passwordField,
                     icon = ru.nickzhirnoff2.bulbapp.R.drawable.ic_lock,
                     isSecure = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -412,7 +417,7 @@ fun CreatePasswordScreen(viewModel: AuthFlowViewModel, email: String, setupToken
                 AuthTextField(
                     value = confirm,
                     onValueChange = { confirm = it; viewModel.clearError() },
-                    placeholder = "Repeat password",
+                    placeholder = strings.repeatPasswordField,
                     icon = ru.nickzhirnoff2.bulbapp.R.drawable.ic_lock,
                     isSecure = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -427,14 +432,14 @@ fun CreatePasswordScreen(viewModel: AuthFlowViewModel, email: String, setupToken
                     Modifier.padding(top = 6.dp).padding(start = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AuthRequirementRow("At least 8 characters", hasValidLength)
-                    AuthRequirementRow("Passwords match", passwordsMatch)
+                    AuthRequirementRow(strings.reqMinLength, hasValidLength)
+                    AuthRequirementRow(strings.reqPasswordsMatch, passwordsMatch)
                 }
             }
         },
         footer = {
             BulbButton(
-                title = "Continue",
+                title = strings.continueButton,
                 enabled = isValid,
                 isLoading = viewModel.isLoading,
             ) { viewModel.pushNickname(email, setupToken, password) }
@@ -444,6 +449,7 @@ fun CreatePasswordScreen(viewModel: AuthFlowViewModel, email: String, setupToken
 
 @Composable
 fun NicknameScreen(viewModel: AuthFlowViewModel, setupToken: String, password: String, onClose: () -> Unit) {
+    val strings = bulbStrings()
     var nickname by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -457,8 +463,8 @@ fun NicknameScreen(viewModel: AuthFlowViewModel, setupToken: String, password: S
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     AuthScreenScaffold(
-        title = "Pick a nickname",
-        subtitle = AnnotatedString("This is how other players will see you."),
+        title = strings.nicknameTitle,
+        subtitle = AnnotatedString(strings.nicknameSubtitle),
         step = StepProgress(3, 3),
         errorMessage = viewModel.errorMessage,
         onBack = { viewModel.pop() },
@@ -468,7 +474,7 @@ fun NicknameScreen(viewModel: AuthFlowViewModel, setupToken: String, password: S
                 AuthTextField(
                     value = nickname,
                     onValueChange = { nickname = it; viewModel.clearError() },
-                    placeholder = "nickname",
+                    placeholder = strings.nicknamePlaceholder,
                     leadingGlyph = "@",
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -485,14 +491,14 @@ fun NicknameScreen(viewModel: AuthFlowViewModel, setupToken: String, password: S
                     Modifier.padding(top = 6.dp).padding(start = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AuthRequirementRow("3–32 characters", hasValidLength)
-                    AuthRequirementRow("Only latin letters and digits", hasValidCharacters)
+                    AuthRequirementRow(strings.reqNicknameLength, hasValidLength)
+                    AuthRequirementRow(strings.reqLatinOnly, hasValidCharacters)
                 }
             }
         },
         footer = {
             BulbButton(
-                title = "Let's play",
+                title = strings.letsPlayButton,
                 enabled = isValid,
                 isLoading = viewModel.isLoading,
             ) { viewModel.completeSignup(setupToken, sanitized, password) }

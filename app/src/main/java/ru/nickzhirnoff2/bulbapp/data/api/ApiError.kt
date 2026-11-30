@@ -1,6 +1,8 @@
 package ru.nickzhirnoff2.bulbapp.data.api
 
 import java.io.IOException
+import ru.nickzhirnoff2.bulbapp.ui.i18n.Strings
+import ru.nickzhirnoff2.bulbapp.ui.i18n.currentStrings
 
 /**
  * API failure. [Http.code] is the machine-readable backend error code
@@ -24,46 +26,48 @@ sealed class ApiError : Exception() {
     val errorCode: String?
         get() = (this as? Http)?.code
 
-    /** User-facing text, mirroring the client's error table. */
-    val displayMessage: String
-        get() = when (this) {
-            is Http -> code?.let { friendlyMessage(it) }
+    /** User-facing text, mirroring the client's error table, in the app language. */
+    fun displayMessage(): String {
+        val s = currentStrings()
+        return when (this) {
+            is Http -> code?.let { friendlyMessage(it, s) }
                 ?: serverMessage
-                ?: defaultMessage(status)
-            Network -> "Check your internet connection and try again"
-            Unauthorized -> "Session expired, please log in again"
-            Decoding -> "Failed to decode response"
+                ?: defaultMessage(status, s)
+            Network -> s.errNetwork
+            Unauthorized -> s.errUnauthorized
+            Decoding -> s.errDecoding
         }
+    }
 
     companion object {
         /** Texts for the codes the client reacts to. */
-        fun friendlyMessage(code: String): String? = when (code) {
-            "email_taken" -> "An account with this e-mail already exists. Log in instead."
-            "username_taken" -> "This nickname is already taken"
-            "invalid_credentials" -> "Invalid e-mail or password"
-            "email_not_verified" -> "Confirm your e-mail before logging in"
-            "invalid_code" -> "Wrong code, try again"
-            "too_many_attempts" -> "Too many attempts. Request a new code."
-            "send_limit" -> "Too many codes sent. Try again in an hour."
-            "invalid_setup_token" -> "The sign-up session has expired. Start again."
-            "mail_delivery_failed" -> "Couldn't send the e-mail. Try again later."
-            "image_too_large" -> "The image is too large (max 5 MB)"
-            "unsupported_media_type" -> "Only JPEG, PNG and WebP images are supported"
-            "card_not_found" -> "Card not found"
-            "session_not_found" -> "The game has expired. Start a new one."
+        fun friendlyMessage(code: String, s: Strings = currentStrings()): String? = when (code) {
+            "email_taken" -> s.errEmailTaken
+            "username_taken" -> s.errUsernameTaken
+            "invalid_credentials" -> s.errInvalidCredentials
+            "email_not_verified" -> s.errEmailNotVerified
+            "invalid_code" -> s.errInvalidCode
+            "too_many_attempts" -> s.errTooManyAttempts
+            "send_limit" -> s.errSendLimit
+            "invalid_setup_token" -> s.errInvalidSetupToken
+            "mail_delivery_failed" -> s.errMailDelivery
+            "image_too_large" -> s.errImageTooLarge
+            "unsupported_media_type" -> s.errUnsupportedMedia
+            "card_not_found" -> s.errCardNotFound
+            "session_not_found" -> s.errSessionNotFound
             else -> null
         }
 
-        fun defaultMessage(status: Int): String = when (status) {
-            400 -> "Invalid request"
-            401 -> "Invalid e-mail or password"
-            403 -> "You can't do that"
-            404 -> "Not found"
-            409 -> "Already exists"
-            413 -> "The file is too large"
-            429 -> "Too many attempts, try again later"
-            in 500..599 -> "Server error, try again later"
-            else -> "Request failed ($status)"
+        fun defaultMessage(status: Int, s: Strings = currentStrings()): String = when (status) {
+            400 -> s.errBadRequest
+            401 -> s.errInvalidCredentials
+            403 -> s.errForbidden
+            404 -> s.errNotFound
+            409 -> s.errAlreadyExists
+            413 -> s.errFileTooLarge
+            429 -> s.errRateLimited
+            in 500..599 -> s.errServer
+            else -> s.errRequestFailed(status)
         }
     }
 }

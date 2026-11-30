@@ -67,6 +67,7 @@ import ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
 import ru.nickzhirnoff2.bulbapp.ui.theme.DareCard
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.TruthCard
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 
 /** What the game layer needs to know about the shared chrome. */
 data class GameChromeContext(
@@ -210,6 +211,7 @@ private fun ChallengeHeader(
     onSwipeRight: () -> Unit,
     onPositioned: (Rect) -> Unit,
 ) {
+    val strings = bulbStrings()
     var dragX by remember { mutableFloatStateOf(0f) }
 
     Box(
@@ -263,13 +265,13 @@ private fun ChallengeHeader(
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_chevron_left),
-                        contentDescription = "Exit",
+                        contentDescription = strings.exit,
                         tint = palette.content.copy(alpha = 0.7f),
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
-                        "Exit",
+                        strings.exit,
                         fontSize = 16.sp,
                         color = palette.content.copy(alpha = 0.7f),
                     )
@@ -314,6 +316,7 @@ private fun ChallengeHeader(
 
 @Composable
 private fun ChallengeTypeChip(type: CardType, palette: GamePalette) {
+    val s = bulbStrings()
     val tint = palette.background(type)
     Box(
         Modifier
@@ -325,7 +328,7 @@ private fun ChallengeTypeChip(type: CardType, palette: GamePalette) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (type == CardType.TRUTH) "truth" else "dare",
+            if (type == CardType.TRUTH) s.truthChip else s.dareChip,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             color = palette.content,
@@ -401,6 +404,7 @@ fun ChallengePhotoView(
     isExpanded: Boolean,
     onToggle: () -> Unit,
 ) {
+    val strings = bulbStrings()
     val density = LocalDensity.current
     val collapsedWidth = 76.dp
     val collapsedHeight = 63.dp
@@ -435,7 +439,7 @@ fun ChallengePhotoView(
             } else {
                 Icon(
                     painterResource(R.drawable.ic_photo),
-                    contentDescription = "Show photo",
+                    contentDescription = strings.showPhoto,
                     tint = palette.accent,
                     modifier = Modifier.size(28.dp),
                 )

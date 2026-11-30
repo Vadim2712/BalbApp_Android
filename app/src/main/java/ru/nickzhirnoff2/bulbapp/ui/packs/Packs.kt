@@ -35,6 +35,8 @@ import ru.nickzhirnoff2.bulbapp.models.CardIntensity
 import ru.nickzhirnoff2.bulbapp.models.CardType
 import ru.nickzhirnoff2.bulbapp.models.TouchChallenge
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
+import ru.nickzhirnoff2.bulbapp.ui.i18n.Strings
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 
@@ -49,58 +51,34 @@ data class CommunityPack(
     val size: Int get() = truths.size + dares.size
 }
 
-/** Offline packs while the packs API does not exist yet. */
-val mockPacks: List<CommunityPack> = listOf(
+/** Offline packs while the packs API does not exist yet, in the app language. */
+fun mockPacks(s: Strings): List<CommunityPack> = listOf(
     CommunityPack(
-        title = "Icebreaker",
+        title = s.packIcebreaker,
         author = "@balb.team",
-        truths = listOf(
-            "What's a version of yourself you quietly gave up on?",
-            "Who in this room would you call at 3 a.m. and why?",
-            "What was the best compliment you ever received?",
-        ),
-        dares = listOf(
-            "Talk only in questions for 30 seconds",
-            "Recreate the profile photo of the person to your left",
-        ),
+        truths = s.packIcebreakerTruths,
+        dares = s.packIcebreakerDares,
         cover = listOf(Color(0xFF8A5ACA), Color(0xFF5EA8F5)),
     ),
     CommunityPack(
-        title = "Movie night",
+        title = s.packMovie,
         author = "@filmbuffs",
-        truths = listOf(
-            "Which character would you betray the group for?",
-            "What movie ending would you rewrite?",
-        ),
-        dares = listOf(
-            "Impersonate a famous actor until someone names them",
-            "Give an Oscar speech for the snack you're holding",
-        ),
+        truths = s.packMovieTruths,
+        dares = s.packMovieDares,
         cover = listOf(Color(0xFFE0995C), Color(0xFFDB3345)),
     ),
     CommunityPack(
-        title = "Deep talks",
+        title = s.packDeep,
         author = "@late.dial",
-        truths = listOf(
-            "Do you actually miss that person or are you relieved they're gone?",
-            "What advice would you give yourself five years ago?",
-            "When did you last change your mind about something big?",
-        ),
-        dares = listOf(
-            "Share the last voice message you sent",
-        ),
+        truths = s.packDeepTruths,
+        dares = s.packDeepDares,
         cover = listOf(Color(0xFF14141A), Color(0xFF8A5ACA)),
     ),
     CommunityPack(
-        title = "Spicy",
+        title = s.packSpicy,
         author = "@after.dark",
-        truths = listOf(
-            "What's the boldest message you've ever sent?",
-        ),
-        dares = listOf(
-            "Whisper something to the person on your right",
-            "Hold eye contact for a full minute",
-        ),
+        truths = s.packSpicyTruths,
+        dares = s.packSpicyDares,
         cover = listOf(Color(0xFFDB3345), Color(0xFF8A5ACA)),
     ),
 )
@@ -128,9 +106,11 @@ fun PacksRail(
     modifier: Modifier = Modifier,
 ) {
     val colors = bulbColors()
+    val strings = bulbStrings()
+    val packs = remember(strings) { mockPacks(strings) }
     Column(modifier) {
         Text(
-            "Community packs",
+            strings.communityPacks,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.text,
@@ -141,8 +121,8 @@ fun PacksRail(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 30.dp),
             horizontalArrangement = Arrangement.spacedBy(13.dp),
         ) {
-            items(mockPacks.size) { index ->
-                PackCard(pack = mockPacks[index], onClick = { onPlay(mockPacks[index]) })
+            items(packs.size) { index ->
+                PackCard(pack = packs[index], onClick = { onPlay(packs[index]) })
             }
         }
     }
@@ -191,7 +171,7 @@ private fun PackCard(pack: CommunityPack, onClick: () -> Unit) {
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
-                    "${pack.size} cards",
+                    bulbStrings().cardsCount(pack.size),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
@@ -213,7 +193,7 @@ private fun PackCard(pack: CommunityPack, onClick: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Icon(
                 painterResource(R.drawable.ic_play),
-                contentDescription = "Play",
+                contentDescription = bulbStrings().play,
                 tint = Color.White,
                 modifier = Modifier
                     .size(34.dp)

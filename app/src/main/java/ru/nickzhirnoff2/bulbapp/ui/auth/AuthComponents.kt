@@ -63,6 +63,7 @@ import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 
 /** Registration progress: current step number and the total count. */
 data class StepProgress(val current: Int, val total: Int)
@@ -179,15 +180,16 @@ private fun AnimatedErrorRow(errorMessage: String?) {
 
 @Composable
 private fun TopBar(showsBack: Boolean, onBack: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val strings = bulbStrings()
     Row(
         modifier.fillMaxWidth().height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showsBack) {
-            IconCircleButton(R.drawable.ic_chevron_left, "Back", onBack)
+            IconCircleButton(R.drawable.ic_chevron_left, strings.back, onBack)
         }
         Spacer(Modifier.weight(1f))
-        IconCircleButton(R.drawable.ic_close, "Close", onClose)
+        IconCircleButton(R.drawable.ic_close, strings.close, onClose)
     }
 }
 
@@ -242,6 +244,7 @@ fun AuthTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val strings = bulbStrings()
     var isRevealed by rememberSaveable { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -325,7 +328,7 @@ fun AuthTextField(
             ) {
                 Icon(
                     painterResource(if (isRevealed) R.drawable.ic_eye_off else R.drawable.ic_eye),
-                    contentDescription = if (isRevealed) "Hide password" else "Show password",
+                    contentDescription = if (isRevealed) strings.hidePassword else strings.showPassword,
                     tint = TextPrimary.copy(alpha = 0.4f),
                 )
             }

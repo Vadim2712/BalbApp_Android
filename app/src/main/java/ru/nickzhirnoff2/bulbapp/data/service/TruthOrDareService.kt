@@ -42,7 +42,7 @@ object CardLimits {
 /** Truth-or-dare service (`/api/v1/tod`). */
 interface TruthOrDareService {
     // Own cards
-    suspend fun createCard(text: String, type: CardType, image: CardImage?): Card
+    suspend fun createCard(text: String, type: CardType, image: CardImage?, locale: CardLocale): Card
     suspend fun myCards(limit: Int, offset: Int): CardsPage
     suspend fun deleteCard(id: String)
 
@@ -87,7 +87,7 @@ class LiveTruthOrDareService(api: ApiClient) : TruthOrDareService {
 
     private val api = api.createService(TodApi::class.java)
 
-    override suspend fun createCard(text: String, type: CardType, image: CardImage?): Card {
+    override suspend fun createCard(text: String, type: CardType, image: CardImage?, locale: CardLocale): Card {
         fun field(value: String) =
             RequestBody.create("text/plain".toMediaType(), value)
 
@@ -102,9 +102,9 @@ class LiveTruthOrDareService(api: ApiClient) : TruthOrDareService {
             api.createCard(
                 text = field(text),
                 type = field(type.value.toString()),
-                // Players usually write in the device language, otherwise the
-                // backend saves the card as English.
-                locale = field(CardLocale.current().raw),
+                // Players write in the app language; the backend saves
+                // anything else as English.
+                locale = field(locale.raw),
                 // The backend requires a timer duration (seconds) per card.
                 duration = field(TouchChallenge.DEFAULT_TIMER_SECONDS.toString()),
                 image = part,
@@ -149,14 +149,15 @@ class LiveTruthOrDareService(api: ApiClient) : TruthOrDareService {
 /** Mock for previews and the offline environment: fixed cards, no network. */
 class MockTruthOrDareService(private val artificialDelayMs: Long = 300) : TruthOrDareService {
 
-    override suspend fun createCard(text: String, type: CardType, image: CardImage?): Card {
+    override suspend fun createCard(text: String, type: CardType, image: CardImage?, locale: CardLocale): Card {
         delay(artificialDelayMs)
         return Card(type = type, intensity = CardIntensity.PENDING, text = text)
     }
 
     override suspend fun myCards(limit: Int, offset: Int): CardsPage {
         delay(artificialDelayMs)
-        return CardsPage(cards = Card.mocks, total = Card.mocks.size)
+        val mocks = Card.mocks()
+        return CardsPage(cards = mocks, total = mocks.size)
     }
 
     override suspend fun deleteCard(id: String) {
@@ -165,7 +166,7 @@ class MockTruthOrDareService(private val artificialDelayMs: Long = 300) : TruthO
 
     override suspend fun startSession(type: CardType?, intensities: List<CardIntensity>): TruthOrDareBatch {
         delay(artificialDelayMs)
-        val cards = Card.mocks.filter { type == null || it.type == type }
+        val cards = Card.mocks().filter { type == null || it.type == type }
         return TruthOrDareBatch(sessionId = randomSessionId(), cards = cards, hasMore = false)
     }
 

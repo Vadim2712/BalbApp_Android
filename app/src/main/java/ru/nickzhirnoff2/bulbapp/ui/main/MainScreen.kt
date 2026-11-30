@@ -37,9 +37,14 @@ import ru.nickzhirnoff2.bulbapp.ui.packs.PacksRail
 import ru.nickzhirnoff2.bulbapp.ui.packs.toDeckChallenges
 import ru.nickzhirnoff2.bulbapp.ui.startgame.SelectedSpinTouch
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
+import ru.nickzhirnoff2.bulbapp.ui.i18n.Strings
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
+
+/** Stable tile identity; the display title comes from the translations. */
+private enum class CategoryId { TRUTH_OR_DARE, TESTS, CODE_NAMES, CONFESS }
 
 private data class CategoryTile(
-    val title: String,
+    val id: CategoryId,
     val imageRes: Int,
     val offsetX: Int,
     val offsetY: Int,
@@ -49,11 +54,18 @@ private data class CategoryTile(
 )
 
 private val categoryTiles = listOf(
-    CategoryTile("Truth or Dare", R.drawable.lips, offsetX = 33, offsetY = 37, rotation = -10.3f, imageSize = 150),
-    CategoryTile("Tests", R.drawable.mirror, offsetX = 5, offsetY = 46, rotation = 4.3f, imageSize = 206),
-    CategoryTile("CodeNames", R.drawable.rings, offsetX = 28, offsetY = 25, rotation = 0f, imageSize = 143),
-    CategoryTile("Confess", R.drawable.hat, offsetX = 29, offsetY = 33, rotation = 15.4f, imageSize = 169, mirrored = true),
+    CategoryTile(CategoryId.TRUTH_OR_DARE, R.drawable.lips, offsetX = 33, offsetY = 37, rotation = -10.3f, imageSize = 150),
+    CategoryTile(CategoryId.TESTS, R.drawable.mirror, offsetX = 5, offsetY = 46, rotation = 4.3f, imageSize = 206),
+    CategoryTile(CategoryId.CODE_NAMES, R.drawable.rings, offsetX = 28, offsetY = 25, rotation = 0f, imageSize = 143),
+    CategoryTile(CategoryId.CONFESS, R.drawable.hat, offsetX = 29, offsetY = 33, rotation = 15.4f, imageSize = 169, mirrored = true),
 )
+
+private fun CategoryId.title(s: Strings): String = when (this) {
+    CategoryId.TRUTH_OR_DARE -> s.catTruthOrDare
+    CategoryId.TESTS -> s.catTests
+    CategoryId.CODE_NAMES -> s.catCodeNames
+    CategoryId.CONFESS -> s.catConfess
+}
 
 /**
  * Signed-in home: the hero carousel, the white category sheet pulled up over
@@ -71,6 +83,7 @@ fun MainScreen(
     var packToPlay by remember { mutableStateOf<CommunityPack?>(null) }
     val avatar by env.avatarStore.avatar.collectAsState()
     val scroll = rememberScrollState()
+    val strings = bulbStrings()
 
     Box(Modifier.fillMaxSize().background(bulbColors().backMain)) {
         Column(
@@ -98,7 +111,7 @@ fun MainScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                             row.forEach { tile ->
                                 GameViewButton(
-                                    title = tile.title,
+                                    title = tile.id.title(strings),
                                     imageRes = tile.imageRes,
                                     imageOffsetX = tile.offsetX.dp,
                                     imageOffsetY = tile.offsetY.dp,
@@ -106,10 +119,10 @@ fun MainScreen(
                                     imageSize = tile.imageSize.dp,
                                     mirrorHorizontally = tile.mirrored,
                                     onClick = {
-                                        when (tile.title) {
-                                            "Truth or Dare" -> onOpenTruthOrDare()
-                                            "Tests" -> onOpenTests()
-                                            else -> comingSoon = tile.title
+                                        when (tile.id) {
+                                            CategoryId.TRUTH_OR_DARE -> onOpenTruthOrDare()
+                                            CategoryId.TESTS -> onOpenTests()
+                                            else -> comingSoon = tile.id.title(strings)
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
@@ -145,9 +158,9 @@ fun MainScreen(
 
     if (comingSoon != null) {
         BulbDialog(
-            title = "Coming soon",
-            message = "$comingSoon will be available in upcoming updates. Stay tuned!",
-            confirmLabel = "Got it",
+            title = strings.comingSoonTitle,
+            message = strings.comingSoonMessage(comingSoon.orEmpty()),
+            confirmLabel = strings.gotIt,
             onDismiss = { comingSoon = null },
         )
     }
@@ -155,10 +168,10 @@ fun MainScreen(
     if (packToPlay != null) {
         val pack = packToPlay!!
         BulbDialog(
-            title = "Play \"${pack.title}\"",
-            message = "${pack.truths.size} truths and ${pack.dares.size} dares from ${pack.author}. Pick how to play:",
-            confirmLabel = "Spin",
-            secondaryLabel = "Touch",
+            title = strings.playPackTitle(pack.title),
+            message = strings.packInfoMessage(pack.truths.size, pack.dares.size, pack.author),
+            confirmLabel = strings.spin,
+            secondaryLabel = strings.touch,
             onDismiss = { packToPlay = null },
             onConfirm = {
                 onPlayPack(SelectedSpinTouch.SPIN, ChallengeDeck(pack.toDeckChallenges()))

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
 import ru.nickzhirnoff2.bulbapp.data.api.ApiError
+import ru.nickzhirnoff2.bulbapp.ui.i18n.currentStrings
 
 /** Internal navigation steps of the sign-up/sign-in flow. */
 sealed interface AuthStep {
@@ -107,10 +108,10 @@ class AuthFlowViewModel(private val env: AppEnvironment) : ViewModel() {
                 isLoading = false
             } catch (e: ApiError) {
                 isLoading = false
-                errorMessage = e.displayMessage
+                errorMessage = e.displayMessage()
             } catch (e: Exception) {
                 isLoading = false
-                errorMessage = "Something went wrong. Please try again."
+                errorMessage = currentStrings().somethingWentWrong
             }
         }
     }

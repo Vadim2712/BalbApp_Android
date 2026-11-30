@@ -40,8 +40,9 @@ import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
+import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
+import ru.nickzhirnoff2.bulbapp.core.i18n.AppLanguageHolder
 
-private val scaleLabels = listOf("conservatism", "left", "radical", "cultural", "justice")
 private val scaleBarColors = listOf(
     Color(0xFF8A5ACA),
     Color(0xFF5EA8F5),
@@ -65,6 +66,7 @@ private fun answerToScore(offset: Offset): Int {
 @Composable
 fun TestResultScreen(answers: List<Offset>, onStartAgain: () -> Unit) {
     val colors = bulbColors()
+    val strings = bulbStrings()
     val score = if (answers.isEmpty()) 50
     else answers.sumOf { answerToScore(it).toDouble() }.toInt() / answers.size
 
@@ -76,12 +78,14 @@ fun TestResultScreen(answers: List<Offset>, onStartAgain: () -> Unit) {
         (score * 0.36f).toInt(),
     )
     val verdict = when {
-        score < 25 -> "against"
-        score < 50 -> "neutral"
-        score < 75 -> "supportive"
-        else -> "very supportive"
+        score < 25 -> strings.verdictAgainst
+        score < 50 -> strings.verdictNeutral
+        score < 75 -> strings.verdictSupportive
+        else -> strings.verdictVerySupportive
     }
-    val dateText = remember { SimpleDateFormat("d MMM", Locale.ENGLISH).format(Date()) }
+    val dateText = remember(strings) {
+        SimpleDateFormat("d MMM", AppLanguageHolder.locale).format(Date())
+    }
 
     Column(
         Modifier
@@ -93,7 +97,7 @@ fun TestResultScreen(answers: List<Offset>, onStartAgain: () -> Unit) {
     ) {
         Spacer(Modifier.height(48.dp))
         Text(
-            "How supportive are you of feminist ideas?",
+            strings.testHeading,
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 30.sp,
@@ -111,20 +115,20 @@ fun TestResultScreen(answers: List<Offset>, onStartAgain: () -> Unit) {
         )
 
         Spacer(Modifier.height(26.dp))
-        ResultSectionTitle("Overall score")
+        ResultSectionTitle(strings.sectionOverall)
         ScoreCard(score = score, verdict = verdict)
 
         Spacer(Modifier.height(26.dp))
-        ResultSectionTitle("Profile by scale")
+        ResultSectionTitle(strings.sectionScales)
         BreakdownCard(breakdown)
 
         Spacer(Modifier.height(26.dp))
-        ResultSectionTitle("Detailed analysis")
+        ResultSectionTitle(strings.sectionAnalysis)
         AnalysisCard()
 
         Spacer(Modifier.height(28.dp))
         BulbButton(
-            title = "start again",
+            title = strings.startAgain,
             height = 52.dp,
             onClick = onStartAgain,
         )
@@ -212,6 +216,7 @@ private fun ScoreCard(score: Int, verdict: String) {
 /** The five-scale profile: a bar per scale with the value on top. */
 @Composable
 private fun BreakdownCard(breakdown: List<Int>) {
+    val strings = bulbStrings()
     val colors = bulbColors()
     val maxBarHeight = 110.dp
 
@@ -257,7 +262,7 @@ private fun BreakdownCard(breakdown: List<Int>) {
                             )
                     )
                     Text(
-                        scaleLabels[index],
+                        strings.scaleLabels[index],
                         fontSize = 9.sp,
                         maxLines = 1,
                         color = colors.textSecondary,
@@ -274,11 +279,7 @@ private fun BreakdownCard(breakdown: List<Int>) {
 private fun AnalysisCard() {
     val colors = bulbColors()
     Text(
-        "Conservatives, or non-feminists, generally uphold traditional gender roles and are " +
-            "skeptical of feminist activism, while liberals support equality through reform, and " +
-            "radical feminists call for restructuring the system itself. Cultural feminists " +
-            "emphasize traditionally feminine values, and justice-focused supporters concentrate " +
-            "on legal and economic equity.",
+        bulbStrings().analysisText,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         color = colors.textSecondary,
