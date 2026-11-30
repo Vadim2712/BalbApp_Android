@@ -57,13 +57,13 @@ private fun heroSlides(s: Strings): List<HeroSlide> = listOf(
  * gradient and the headline over the picture.
  */
 @Composable
-fun HeroCarousel(modifier: Modifier = Modifier) {
+fun HeroCarousel(modifier: Modifier = Modifier, autoAdvance: Boolean = true) {
     val strings = bulbStrings()
     val slides = remember(strings) { heroSlides(strings) }
     val pagerState = rememberPagerState(pageCount = { slides.size })
 
-    LaunchedEffect(pagerState) {
-        while (true) {
+    LaunchedEffect(pagerState, autoAdvance) {
+        while (autoAdvance) {
             delay(AUTO_ADVANCE_MILLIS)
             val next = (pagerState.currentPage + 1) % slides.size
             pagerState.animateScrollToPage(next)

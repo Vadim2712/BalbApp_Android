@@ -58,6 +58,7 @@ fun LoginScreen(
     isDebug: Boolean = false,
     useMockBackend: Boolean = false,
     onToggleMock: () -> Unit = {},
+    isObscured: Boolean = false,
 ) {
     val strings = bulbStrings()
     val haptics = LocalHaptics.current
@@ -89,7 +90,7 @@ fun LoginScreen(
             Modifier
                 .fillMaxSize()
                 .gooeyLayer(
-                    shapes = buildList {
+                    shapes = { buildList {
                         val top = panelTopPx
                         if (top != null) {
                             add(
@@ -102,13 +103,13 @@ fun LoginScreen(
                         for (circle in multitouch.circles.values) {
                             add(GooeyShape.Circle(circle.position, radius = gooeyCircleRadius))
                         }
-                    },
+                    } },
                     color = BackMain,
                 )
         )
 
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            TypingHeader(Modifier.padding(top = 80.dp).fillMaxWidth())
+            TypingHeader(Modifier.padding(top = 80.dp).fillMaxWidth(), isObscured = isObscured)
             Spacer(Modifier.weight(1f))
 
             // The sign-in panel; measured in root coords to feed the gooey anchor.
@@ -156,12 +157,13 @@ fun LoginScreen(
 
 /** Types the ice-breaking phrases character by character, cursor blinking. */
 @Composable
-private fun TypingHeader(modifier: Modifier = Modifier) {
+private fun TypingHeader(modifier: Modifier = Modifier, isObscured: Boolean = false) {
     val strings = bulbStrings()
     var displayed by remember { mutableStateOf("") }
     var cursorVisible by remember { mutableStateOf(true) }
 
-    LaunchedEffect(strings) {
+    LaunchedEffect(strings, isObscured) {
+        if (isObscured) return@LaunchedEffect
         while (true) {
             for (phrase in strings.typingPhrases) {
                 for (end in 1..phrase.length) {

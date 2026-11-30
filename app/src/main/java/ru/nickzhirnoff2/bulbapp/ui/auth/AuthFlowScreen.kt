@@ -251,12 +251,13 @@ fun OtpCodeScreen(viewModel: AuthFlowViewModel, email: String, onClose: () -> Un
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    // Keep the countdown ticking once per second.
+    // Keep the countdown ticking once per second until the cooldown is over.
     LaunchedEffect(Unit) {
-        while (true) {
+        while (System.currentTimeMillis() < resendAt) {
             nowTick = System.currentTimeMillis()
             delay(1000)
         }
+        nowTick = System.currentTimeMillis()
     }
 
     // A server error (wrong code) clears the field for a fresh attempt.

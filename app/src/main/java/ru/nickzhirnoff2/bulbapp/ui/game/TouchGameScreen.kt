@@ -106,7 +106,7 @@ fun TouchGameScreen(deck: ChallengeDeck, onDismiss: () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .gooeyLayer(
-                    shapes = buildList {
+                    shapes = { buildList {
                         context.headerRect?.let { rect ->
                             add(GooeyShape.RoundedPanel(rect, headerCornerRadius))
                         }
@@ -128,7 +128,7 @@ fun TouchGameScreen(deck: ChallengeDeck, onDismiss: () -> Unit) {
                                 )
                             )
                         }
-                    },
+                    } },
                     color = palette.chrome,
                 )
                 .multitouch(multitouch)

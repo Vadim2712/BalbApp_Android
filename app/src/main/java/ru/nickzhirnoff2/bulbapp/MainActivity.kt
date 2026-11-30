@@ -182,6 +182,9 @@ private fun AppRoot(
                     onOpenTests = { testGameVisible = true },
                     onOpenProfile = { profileVisible = true },
                     onPlayPack = { mode, deck -> runningGame = mode to deck },
+                    // Overlays cover the home screen: pause its animations.
+                    isObscured = profileVisible || myCardsVisible ||
+                        startGameVisible || runningGame != null || testGameVisible,
                 )
                 AnimatedVisibility(
                     visible = profileVisible,
@@ -257,6 +260,8 @@ private fun AppRoot(
                     isDebug = BuildConfig.DEBUG,
                     useMockBackend = useMockBackend,
                     onToggleMock = onToggleMock,
+                    // The auth flow covers the login screen: stop its animations.
+                    isObscured = authFlowVisible,
                 )
                 AnimatedVisibility(
                     visible = authFlowVisible,

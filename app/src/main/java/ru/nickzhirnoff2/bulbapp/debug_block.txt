@@ -1,0 +1,15 @@
+shapes = {
+                        val top = panelTopPx
+                        if (top != null) {
+                            add(
+                                GooeyShape.TopRoundedPanel(
+                                    rect = Rect(0f, top, 10000f, 10000f),
+                                    cornerRadius = panelRadius,
+                                )
+                            )
+                        }
+                        for (circle in multitouch.circles.values) {
+                            add(GooeyShape.Circle(circle.position, radius = gooeyCircleRadius))
+                        }
+                    },
+                    

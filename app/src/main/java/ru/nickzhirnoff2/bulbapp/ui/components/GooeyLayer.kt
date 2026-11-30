@@ -2,9 +2,10 @@ package ru.nickzhirnoff2.bulbapp.ui.components
 
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
-import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.Rect as AndroidRect
+import android.graphics.RectF
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -28,12 +29,16 @@ sealed interface GooeyShape {
 
 /**
  * Metaball layer: shapes rendered blurred into an offscreen buffer, then
- * alpha-thresholded, so nearby blobs visually fuse into one surface. The
- * buffer is cached per size — only its content is redrawn per frame, which
- * keeps the layer smooth on mid-range devices.
+ * alpha-thresholded, so nearby blobs visually fuse into one surface.
+ *
+ * [shapes] is a lambda read during the draw phase: moving fingers or the
+ * winner animation re-record only the draw — the buffer and the paints stay
+ * cached, they are rebuilt only when the layer size changes. Redraws touch
+ * just the shapes' bounding box, not the whole layer, which keeps the effect
+ * smooth on mid-range devices while fingers move.
  */
 fun Modifier.gooeyLayer(
-    shapes: List<GooeyShape>,
+    shapes: () -> List<GooeyShape>,
     color: Color,
     blur: Dp = 12.dp,
 ): Modifier = drawWithCache {
@@ -47,15 +52,15 @@ fun Modifier.gooeyLayer(
     val thresholdPaint = Paint().apply {
         // Alpha threshold: alpha below ~60% is cut, above maps to full,
         // which snaps the blurred blobs into crisp merged silhouettes.
-        val threshold = 150f
-        val slope = 255f / (255f - threshold)
+        val t = 150f
+        val slope = 255f / (255f - t)
         colorFilter = ColorMatrixColorFilter(
-            ColorMatrix(
+            android.graphics.ColorMatrix(
                 floatArrayOf(
                     1f, 0f, 0f, 0f, 0f,
                     0f, 1f, 0f, 0f, 0f,
                     0f, 0f, 1f, 0f, 0f,
-                    0f, 0f, 0f, slope, -threshold * slope,
+                    0f, 0f, 0f, slope, -t * slope,
                 )
             )
         )
@@ -68,11 +73,44 @@ fun Modifier.gooeyLayer(
         this.color = androidColor
         maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
     }
+    // Working region of the current frame and its pixel footprint.
+    val dirtyRect = AndroidRect()
+    val dirtyRectF = RectF()
 
     onDrawBehind {
-        if (shapes.isEmpty()) return@onDrawBehind
-        buffer.eraseColor(0)
-        for (shape in shapes) {
+        val current = shapes()
+        if (current.isEmpty()) return@onDrawBehind
+
+        // Only the shapes' bounds (padded by the blur reach) need work.
+        val pad = blurPx * 2f
+        var left = Float.MAX_VALUE
+        var top = Float.MAX_VALUE
+        var right = -Float.MAX_VALUE
+        var bottom = -Float.MAX_VALUE
+        for (shape in current) {
+            val r = when (shape) {
+                is GooeyShape.Circle -> Rect(shape.center.x - shape.radius, shape.center.y - shape.radius, shape.center.x + shape.radius, shape.center.y + shape.radius)
+                is GooeyShape.TopRoundedPanel -> shape.rect
+                is GooeyShape.RoundedPanel -> shape.rect
+            }
+            left = minOf(left, r.left)
+            top = minOf(top, r.top)
+            right = maxOf(right, r.right)
+            bottom = maxOf(bottom, r.bottom)
+        }
+        dirtyRect.set(
+            (left - pad).toInt().coerceAtLeast(0),
+            (top - pad).toInt().coerceAtLeast(0),
+            (right + pad).toInt().coerceAtMost(width),
+            (bottom + pad).toInt().coerceAtMost(height),
+        )
+
+        // Clear and redraw just the dirty region.
+        dirtyRectF.set(dirtyRect)
+        bufferCanvas.save()
+        bufferCanvas.clipRect(dirtyRect)
+        bufferCanvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+        for (shape in current) {
             when (shape) {
                 is GooeyShape.Circle -> bufferCanvas.drawCircle(
                     shape.center.x, shape.center.y, shape.radius, blurPaint
@@ -97,8 +135,15 @@ fun Modifier.gooeyLayer(
                 }
             }
         }
+        bufferCanvas.restore()
+
         drawIntoCanvas { composeCanvas ->
-            composeCanvas.nativeCanvas.drawBitmap(buffer, 0f, 0f, thresholdPaint)
+            composeCanvas.nativeCanvas.drawBitmap(
+                buffer,
+                dirtyRect,
+                dirtyRectF,
+                thresholdPaint,
+            )
         }
     }
 }

@@ -78,6 +78,7 @@ fun MainScreen(
     onOpenTests: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onPlayPack: (SelectedSpinTouch, ChallengeDeck) -> Unit = { _, _ -> },
+    isObscured: Boolean = false,
 ) {
     var comingSoon by remember { mutableStateOf<String?>(null) }
     var packToPlay by remember { mutableStateOf<CommunityPack?>(null) }
@@ -91,7 +92,7 @@ fun MainScreen(
                 .fillMaxSize()
                 .verticalScroll(scroll)
         ) {
-            HeroCarousel()
+            HeroCarousel(autoAdvance = !isObscured)
 
             // The white sheet with the rounded top rides up over the carousel.
             Column(

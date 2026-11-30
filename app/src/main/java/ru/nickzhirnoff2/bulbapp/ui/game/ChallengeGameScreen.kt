@@ -448,12 +448,17 @@ fun ChallengePhotoView(
     }
 }
 
+/** Challenge artwork lives in the drawables; no dynamic lookup needed. */
+private val assetDrawables = mapOf(
+    "challenge_1" to ru.nickzhirnoff2.bulbapp.R.drawable.challenge_1,
+    "challenge_2" to ru.nickzhirnoff2.bulbapp.R.drawable.challenge_2,
+)
+
 @Composable
 private fun ChallengePhoto(image: ChallengeImage, modifier: Modifier = Modifier) {
     when (image) {
         is ChallengeImage.Asset -> {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val resId = context.resources.getIdentifier(image.name, "drawable", context.packageName)
+            val resId = assetDrawables[image.name] ?: 0
             if (resId != 0) {
                 androidx.compose.foundation.Image(
                     painterResource(resId),

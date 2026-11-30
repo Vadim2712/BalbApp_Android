@@ -313,17 +313,20 @@ fun DotJoystickField(
     var frameTick by remember { mutableStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
 
-    // The simulation advances every display frame.
+    // The simulation advances only while something actually moves; when
+    // settled the loop spins on frames without invalidating the drawing.
     LaunchedEffect(Unit) {
         var lastNanos = 0L
         while (true) {
             withFrameNanos { nanos ->
                 val dt = if (lastNanos == 0L) 0f
                 else min((nanos - lastNanos) / 1_000_000_000f, 1f / 30f)
-                simulation.step(dt)
                 lastNanos = nanos
+                if (simulation.isPulling || simulation.isMoving) {
+                    simulation.step(dt)
+                    frameTick++
+                }
             }
-            frameTick++
         }
     }
 
@@ -375,12 +378,14 @@ fun DotJoystickField(
                 // from the composition where real bounds are known.
                 var dragStart = Offset.Zero
                 var dragged = Offset.Zero
+                var lastAnswerAt = 0L
                 detectDragGestures(
                     onDragStart = { _ ->
                         dragStart = currentOffset
                         dragged = Offset.Zero
                         isDragging = true
                         simulation.isPulling = true
+                        lastAnswerAt = 0L
                     },
                         onDrag = { change, dragAmount ->
                             change.consume()
@@ -393,7 +398,13 @@ fun DotJoystickField(
                             )
                             val clamped = simulation.clampKnob(proposed)
                             simulation.knob = clamped
-                            onOffsetChange(clamped - center)
+                            // Publishing the answer recomposes the screen —
+                            // keep it to ~20 Hz; the final value lands on release.
+                            val now = System.currentTimeMillis()
+                            if (now - lastAnswerAt > 50) {
+                                lastAnswerAt = now
+                                onOffsetChange(clamped - center)
+                            }
                             tickHaptics.update(haptics, simulation.dotsTouched(clamped))
                         },
                         onDragEnd = {
@@ -483,22 +494,29 @@ class DotFieldSimulation(private val scale: Float) {
         return Offset(centerX + dx, centerY + dy)
     }
 
-    /** Dots the stick edge currently touches. */
+    /** Dots the stick edge currently touches; the set is reused per call. */
     fun dotsTouched(knobPosition: Offset): Set<Int> {
         val radius = KNOB_DIAMETER.value * scale / 2f + 2f * scale
-        val touched = mutableSetOf<Int>()
+        touchedBuffer.clear()
         dots.forEachIndexed { index, dot ->
             if (hypot(dot.rest.x - knobPosition.x, dot.rest.y - knobPosition.y) < radius) {
-                touched += index
+                touchedBuffer += index
             }
         }
-        return touched
+        return touchedBuffer
     }
+
+    private val touchedBuffer = mutableSetOf<Int>()
+
+    /** Any dot still moving or displaced away from its rest position. */
+    var isMoving = false
+        private set
 
     fun step(dt: Float) {
         if (dt <= 0f || dots.isEmpty()) return
         val substeps = 2
         val subDt = dt / substeps
+        var moving = isPulling
         repeat(substeps) {
             for (index in dots.indices) {
                 val dot = dots[index]
@@ -509,8 +527,15 @@ class DotFieldSimulation(private val scale: Float) {
                 dot.velocityY += ay * subDt
                 dot.offsetX += dot.velocityX * subDt
                 dot.offsetY += dot.velocityY * subDt
+                if (!moving &&
+                    (abs(dot.velocityX) > 0.5f || abs(dot.velocityY) > 0.5f ||
+                        abs(dot.offsetX) > 0.5f || abs(dot.offsetY) > 0.5f)
+                ) {
+                    moving = true
+                }
             }
         }
+        isMoving = moving
     }
 
     /** The stick barely moves the dot under it; dots right behind its edge move the most. */
