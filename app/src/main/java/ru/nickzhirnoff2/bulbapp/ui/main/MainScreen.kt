@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +31,7 @@ import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
 import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.components.AvatarView
+import ru.nickzhirnoff2.bulbapp.ui.components.BulbDialog
 import ru.nickzhirnoff2.bulbapp.ui.packs.CommunityPack
 import ru.nickzhirnoff2.bulbapp.ui.packs.PacksRail
 import ru.nickzhirnoff2.bulbapp.ui.packs.toDeckChallenges
@@ -145,33 +144,29 @@ fun MainScreen(
     }
 
     if (comingSoon != null) {
-        AlertDialog(
-            onDismissRequest = { comingSoon = null },
-            title = { Text("Coming soon") },
-            text = { Text("${comingSoon} will be available in upcoming updates. Stay tuned!") },
-            confirmButton = {
-                TextButton(onClick = { comingSoon = null }) { Text("Got it") }
-            },
+        BulbDialog(
+            title = "Coming soon",
+            message = "$comingSoon will be available in upcoming updates. Stay tuned!",
+            confirmLabel = "Got it",
+            onDismiss = { comingSoon = null },
         )
     }
 
     if (packToPlay != null) {
         val pack = packToPlay!!
-        AlertDialog(
-            onDismissRequest = { packToPlay = null },
-            title = { Text("Play \"${pack.title}\"") },
-            text = { Text("${pack.truths.size} truths and ${pack.dares.size} dares from ${pack.author}. Pick how to play:") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onPlayPack(SelectedSpinTouch.SPIN, ChallengeDeck(pack.toDeckChallenges()))
-                    packToPlay = null
-                }) { Text("Spin") }
+        BulbDialog(
+            title = "Play \"${pack.title}\"",
+            message = "${pack.truths.size} truths and ${pack.dares.size} dares from ${pack.author}. Pick how to play:",
+            confirmLabel = "Spin",
+            secondaryLabel = "Touch",
+            onDismiss = { packToPlay = null },
+            onConfirm = {
+                onPlayPack(SelectedSpinTouch.SPIN, ChallengeDeck(pack.toDeckChallenges()))
+                packToPlay = null
             },
-            dismissButton = {
-                TextButton(onClick = {
-                    onPlayPack(SelectedSpinTouch.TOUCH, ChallengeDeck(pack.toDeckChallenges()))
-                    packToPlay = null
-                }) { Text("Touch") }
+            onSecondary = {
+                onPlayPack(SelectedSpinTouch.TOUCH, ChallengeDeck(pack.toDeckChallenges()))
+                packToPlay = null
             },
         )
     }

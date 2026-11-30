@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +51,7 @@ import ru.nickzhirnoff2.bulbapp.data.api.ApiError
 import ru.nickzhirnoff2.bulbapp.models.CardType
 import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
+import ru.nickzhirnoff2.bulbapp.ui.components.BulbDialog
 import ru.nickzhirnoff2.bulbapp.ui.components.CroppedImage
 import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
@@ -156,13 +155,10 @@ fun StartGameScreen(
     }
 
     if (errorMessage != null) {
-        AlertDialog(
-            onDismissRequest = { errorMessage = null },
-            title = { Text("Can't start the game") },
-            text = { Text(errorMessage.orEmpty()) },
-            confirmButton = {
-                TextButton(onClick = { errorMessage = null }) { Text("OK") }
-            },
+        BulbDialog(
+            title = "Can't start the game",
+            message = errorMessage.orEmpty(),
+            onDismiss = { errorMessage = null },
         )
     }
 }

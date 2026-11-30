@@ -28,10 +28,8 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,6 +59,7 @@ import ru.nickzhirnoff2.bulbapp.models.AvatarColor
 import ru.nickzhirnoff2.bulbapp.models.AvatarIcon
 import ru.nickzhirnoff2.bulbapp.models.UserProfile
 import ru.nickzhirnoff2.bulbapp.ui.components.AvatarView
+import ru.nickzhirnoff2.bulbapp.ui.components.BulbDialog
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
@@ -236,11 +235,10 @@ fun ProfileScreen(
     }
 
     if (resetMessage != null) {
-        AlertDialog(
-            onDismissRequest = { resetMessage = null },
-            title = { Text("Reset password") },
-            text = { Text(resetMessage.orEmpty()) },
-            confirmButton = { TextButton(onClick = { resetMessage = null }) { Text("OK") } },
+        BulbDialog(
+            title = "Reset password",
+            message = resetMessage.orEmpty(),
+            onDismiss = { resetMessage = null },
         )
     }
 
@@ -292,47 +290,44 @@ private fun EditValueDialog(
     val trimmed = value.trim()
     val canSave = trimmed != initialValue && isValid(trimmed)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                androidx.compose.foundation.text.BasicTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = bulbColors().text,
-                    ),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(StartAccent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(bulbColors().card, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (trimmed.isEmpty()) hint
-                    else if (!isValid(trimmed)) "Doesn't match the requirements yet"
-                    else hint,
-                    fontSize = 13.sp,
-                    color = if (trimmed.isNotEmpty() && !isValid(trimmed)) {
-                        ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
-                    } else {
-                        bulbColors().textSecondary
-                    },
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = canSave,
-                onClick = { onSave(trimmed) },
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    BulbDialog(
+        title = title,
+        confirmLabel = "Save",
+        confirmEnabled = canSave,
+        secondaryLabel = "Cancel",
+        onDismiss = onDismiss,
+        onConfirm = { onSave(trimmed) },
+    ) {
+        Spacer(Modifier.height(14.dp))
+        Column {
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = { value = it },
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = bulbColors().text,
+                ),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(StartAccent),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(bulbColors().fieldFocus, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (trimmed.isEmpty()) hint
+                else if (!isValid(trimmed)) "Doesn't match the requirements yet"
+                else hint,
+                fontSize = 13.sp,
+                color = if (trimmed.isNotEmpty() && !isValid(trimmed)) {
+                    ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
+                } else {
+                    bulbColors().textSecondary
+                },
+            )
+        }
+    }
 }
 
 /** Rough client-side e-mail check, mirrors the auth flow. */

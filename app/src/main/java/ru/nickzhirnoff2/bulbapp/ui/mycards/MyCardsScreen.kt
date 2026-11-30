@@ -31,10 +31,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +68,7 @@ import ru.nickzhirnoff2.bulbapp.models.Card
 import ru.nickzhirnoff2.bulbapp.models.CardIntensity
 import ru.nickzhirnoff2.bulbapp.models.CardType
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
+import ru.nickzhirnoff2.bulbapp.ui.components.BulbDialog
 import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
@@ -234,18 +233,16 @@ fun MyCardsScreen(
     }
 
     if (cardToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { cardToDelete = null },
-            title = { Text("Delete this card?") },
-            text = { Text("It will disappear from games for everyone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    cardToDelete?.let { delete(it) }
-                    cardToDelete = null
-                }) { Text("Delete", color = Color(0xFFDB3345)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { cardToDelete = null }) { Text("Cancel") }
+        BulbDialog(
+            title = "Delete this card?",
+            message = "It will disappear from games for everyone.",
+            confirmLabel = "Delete",
+            isDanger = true,
+            secondaryLabel = "Cancel",
+            onDismiss = { cardToDelete = null },
+            onConfirm = {
+                cardToDelete?.let { delete(it) }
+                cardToDelete = null
             },
         )
     }
@@ -616,11 +613,10 @@ fun CreateCardScreen(
     }
 
     if (errorMessage != null) {
-        AlertDialog(
-            onDismissRequest = { errorMessage = null },
-            title = { Text("Couldn't publish the card") },
-            text = { Text(errorMessage.orEmpty()) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("OK") } },
+        BulbDialog(
+            title = "Couldn't publish the card",
+            message = errorMessage.orEmpty(),
+            onDismiss = { errorMessage = null },
         )
     }
 }

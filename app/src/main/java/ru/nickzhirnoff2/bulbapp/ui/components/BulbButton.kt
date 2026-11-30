@@ -42,6 +42,7 @@ fun BulbButton(
     isLoading: Boolean = false,
     height: Dp = 56.dp,
     iconRes: Int? = null,
+    container: Color = StartAccent,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -51,7 +52,7 @@ fun BulbButton(
             .pressScale(interactionSource = interaction)
             .alpha(if (enabled || isLoading) 1f else 0.45f)
             .softDropShadow(cornerRadius = radius, alpha = 0.15f, offsetY = 4.dp, blur = 7.5.dp)
-            .background(StartAccent, CircleShape)
+            .background(container, CircleShape)
             .glossyInnerShadows(cornerRadius = radius, depth = 4.dp)
             .clickable(
                 interactionSource = interaction,
