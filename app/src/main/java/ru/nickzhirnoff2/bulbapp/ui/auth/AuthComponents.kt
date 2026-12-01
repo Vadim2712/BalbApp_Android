@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
 import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 import ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
 import ru.nickzhirnoff2.bulbapp.ui.theme.AuthSuccess
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackgroundButCateg
@@ -89,7 +90,7 @@ fun AuthScreenScaffold(
         Modifier
             .fillMaxSize()
             .background(BackMain)
-            .statusBarsPadding()
+            .topSafe()
     ) {
         Column(
             Modifier

@@ -63,6 +63,7 @@ import ru.nickzhirnoff2.bulbapp.ui.components.CroppedImage
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 import ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
 import ru.nickzhirnoff2.bulbapp.ui.theme.DareCard
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
@@ -248,7 +249,7 @@ private fun ChallengeHeader(
     ) {
         Column(
             Modifier
-                .statusBarsPadding()
+                .topSafe()
                 .padding(top = 13.dp)
                 .padding(bottom = 34.dp)
         ) {
@@ -282,21 +283,6 @@ private fun ChallengeHeader(
                 ChallengeTypeChip(type = challenge.type, palette = palette)
 
                 Spacer(Modifier.weight(1f))
-
-                // Adding custom challenges arrives with the new backend.
-                Box(
-                    Modifier
-                        .size(30.dp)
-                        .background(palette.controlBackground.copy(alpha = 0.8f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_plus),
-                        contentDescription = null,
-                        tint = palette.content,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
             }
 
             Text(

@@ -73,6 +73,7 @@ import ru.nickzhirnoff2.bulbapp.ui.design.OptionGlow
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 
 import ru.nickzhirnoff2.bulbapp.ui.theme.DareCard
@@ -155,7 +156,7 @@ fun MyCardsScreen(
             .fillMaxSize()
             .background(bulbColors().backMain)
             .blockOverflowTaps()
-            .statusBarsPadding()
+            .topSafe()
     ) {
         Box(
             Modifier
@@ -449,7 +450,7 @@ fun CreateCardScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .topSafe()
                 .verticalScroll(rememberScrollState())
         ) {
             Box(

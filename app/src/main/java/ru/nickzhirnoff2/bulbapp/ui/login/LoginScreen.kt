@@ -47,6 +47,7 @@ import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 
 /**
  * Start screen: the violet canvas where every finger melts into gooey white
@@ -108,7 +109,7 @@ fun LoginScreen(
                 )
         )
 
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().topSafe()) {
             TypingHeader(Modifier.padding(top = 80.dp).fillMaxWidth(), isObscured = isObscured)
             Spacer(Modifier.weight(1f))
 
@@ -138,7 +139,7 @@ fun LoginScreen(
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .statusBarsPadding()
+                    .topSafe()
                     .padding(top = 40.dp, end = 16.dp)
                     .clickable(onClick = onToggleMock)
                     .background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))

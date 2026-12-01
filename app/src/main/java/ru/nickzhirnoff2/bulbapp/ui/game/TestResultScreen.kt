@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
@@ -91,7 +92,7 @@ fun TestResultScreen(answers: List<Offset>, onStartAgain: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(colors.backMain)
-            .statusBarsPadding()
+            .topSafe()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 30.dp)
     ) {

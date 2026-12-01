@@ -89,6 +89,9 @@ data class Strings(
     // CodeNames.
     val codenamesTurn: String,
     val codenamesSet: String,
+    val codenamesDone: String,
+    val codenamesSelectHelp: String,
+    val codenamesPickNumberHelp: String,
     val codenamesShow: String,
     val codenamesPeekTitle: String,
     val teamPurple: String,
@@ -323,6 +326,9 @@ val enStrings = Strings(
 
     codenamesTurn = "turn",
     codenamesSet = "set",
+    codenamesDone = "done",
+    codenamesSelectHelp = "Mark the words you guess, then press done",
+    codenamesPickNumberHelp = "Spymasters say a word and its number aloud — pick the number",
     codenamesShow = "show",
     codenamesPeekTitle = "Show whose words?",
     teamPurple = "Purple",
@@ -555,6 +561,9 @@ val ruStrings = Strings(
 
     codenamesTurn = "ход",
     codenamesSet = "задать",
+    codenamesDone = "готово",
+    codenamesSelectHelp = "Отметьте отгаданные слова и нажмите «готово»",
+    codenamesPickNumberHelp = "Ведущие называют слово и число вслух — задайте число",
     codenamesShow = "показать",
     codenamesPeekTitle = "Чьи слова показать?",
     teamPurple = "Фиолетовые",

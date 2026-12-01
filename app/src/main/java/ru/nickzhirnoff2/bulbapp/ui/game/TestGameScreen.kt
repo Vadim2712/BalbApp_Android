@@ -63,6 +63,7 @@ import ru.nickzhirnoff2.bulbapp.models.TestQuestion
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
@@ -144,7 +145,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    .topSafe()
                     .padding(top = 2.dp)
                     .padding(horizontal = 20.dp)
                     .height(44.dp),
@@ -378,14 +379,12 @@ fun DotJoystickField(
                 // from the composition where real bounds are known.
                 var dragStart = Offset.Zero
                 var dragged = Offset.Zero
-                var lastAnswerAt = 0L
                 detectDragGestures(
                     onDragStart = { _ ->
                         dragStart = currentOffset
                         dragged = Offset.Zero
                         isDragging = true
                         simulation.isPulling = true
-                        lastAnswerAt = 0L
                     },
                         onDrag = { change, dragAmount ->
                             change.consume()
@@ -398,13 +397,7 @@ fun DotJoystickField(
                             )
                             val clamped = simulation.clampKnob(proposed)
                             simulation.knob = clamped
-                            // Publishing the answer recomposes the screen —
-                            // keep it to ~20 Hz; the final value lands on release.
-                            val now = System.currentTimeMillis()
-                            if (now - lastAnswerAt > 50) {
-                                lastAnswerAt = now
-                                onOffsetChange(clamped - center)
-                            }
+                            onOffsetChange(clamped - center)
                             tickHaptics.update(haptics, simulation.dotsTouched(clamped))
                         },
                         onDragEnd = {

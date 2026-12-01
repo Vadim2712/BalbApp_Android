@@ -59,6 +59,7 @@ import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.optionBackground
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 import ru.nickzhirnoff2.bulbapp.ui.theme.BackMain
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.TextPrimary
@@ -117,7 +118,7 @@ fun StartGameScreen(
             .fillMaxSize()
             .background(bulbColors().backMain)
             .blockOverflowTaps()
-            .statusBarsPadding()
+            .topSafe()
             .verticalScroll(rememberScrollState())
     ) {
         Column(Modifier.padding(horizontal = 30.dp)) {

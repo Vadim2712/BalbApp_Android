@@ -39,6 +39,7 @@ import ru.nickzhirnoff2.bulbapp.ui.startgame.SelectedSpinTouch
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 import ru.nickzhirnoff2.bulbapp.ui.i18n.Strings
 import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 
 /** Stable tile identity; the display title comes from the translations. */
 private enum class CategoryId { TRUTH_OR_DARE, TESTS, CODE_NAMES, CONFESS }
@@ -151,7 +152,7 @@ fun MainScreen(
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .statusBarsPadding()
+                .topSafe()
                 .padding(top = 47.dp, end = 17.dp)
                 .clickable(onClick = onOpenProfile)
         ) {

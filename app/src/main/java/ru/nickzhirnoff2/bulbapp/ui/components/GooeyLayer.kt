@@ -40,7 +40,7 @@ sealed interface GooeyShape {
 fun Modifier.gooeyLayer(
     shapes: () -> List<GooeyShape>,
     color: Color,
-    blur: Dp = 12.dp,
+    blur: Dp = 18.dp,
 ): Modifier = drawWithCache {
     val blurPx = blur.toPx()
     val androidColor = android.graphics.Color.argb(
@@ -50,10 +50,11 @@ fun Modifier.gooeyLayer(
         (color.blue * 255f).toInt(),
     )
     val thresholdPaint = Paint().apply {
-        // Alpha threshold: alpha below ~60% is cut, above maps to full,
-        // which snaps the blurred blobs into crisp merged silhouettes.
-        val t = 150f
-        val slope = 255f / (255f - t)
+        // Near-binary alpha threshold: whatever the blur softened below ~50%
+        // disappears, the rest snaps to full — the blobs read as solid filled
+        // circles that fuse as soon as their halos touch.
+        val t = 128f
+        val slope = 22f
         colorFilter = ColorMatrixColorFilter(
             android.graphics.ColorMatrix(
                 floatArrayOf(

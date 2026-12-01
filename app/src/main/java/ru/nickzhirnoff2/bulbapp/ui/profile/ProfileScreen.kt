@@ -64,6 +64,7 @@ import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
+import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
 
 import ru.nickzhirnoff2.bulbapp.ui.theme.AuthError
@@ -456,6 +457,7 @@ fun AvatarPickerView(
     onSave: (Avatar) -> Unit,
     onCancel: () -> Unit,
 ) {
+    val strings = bulbStrings()
     var selectedIcon by remember { mutableStateOf(initialAvatar.icon) }
     var selectedColor by remember { mutableStateOf(initialAvatar.color) }
 
@@ -604,13 +606,13 @@ fun AvatarPickerView(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    .topSafe()
                     .padding(top = 60.dp, start = 22.dp, end = 22.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
                 Icon(
                     painterResource(R.drawable.ic_close),
-                    contentDescription = "Close",
+                    contentDescription = strings.close,
                     tint = bulbColors().text.copy(alpha = 0.7f),
                     modifier = Modifier
                         .size(22.dp)
@@ -619,7 +621,7 @@ fun AvatarPickerView(
             }
             Spacer(Modifier.weight(1f))
             BulbButton(
-                title = "save",
+                title = strings.save,
                 height = 52.dp,
                 modifier = Modifier
                     .fillMaxWidth()
