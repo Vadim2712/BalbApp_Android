@@ -56,6 +56,7 @@ fun BulbDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    titleColor: Color? = null,
     confirmLabel: String = "OK",
     confirmEnabled: Boolean = true,
     isDanger: Boolean = false,
@@ -109,7 +110,7 @@ fun BulbDialog(
                     Text(
                         title,
                         style = Type.sectionHeader,
-                        color = colors.text,
+                        color = titleColor ?: colors.text,
                     )
                     if (message != null) {
                         Spacer(Modifier.height(10.dp))

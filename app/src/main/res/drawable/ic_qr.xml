@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- QR code glyph: three finder squares with dots between -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M3,3h8v8h-8zM5,5v4h4v-4zM13,3h8v8h-8zM15,5v4h4v-4zM3,13h8v8h-8zM5,15v4h4v-4zM13,13h2v2h-2zM17,13h2v2h-2zM21,13v2h-2v-2zM13,17h2v2h-2zM15,19h2v2h-2zM17,17h2v2h-2zM19,19h2v2h-2zM21,17h2v2h-2zM21,21h2v2h-2z" />
+</vector>

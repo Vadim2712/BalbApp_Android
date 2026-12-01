@@ -20,24 +20,15 @@ class CodeNamesCell(word: String, team: WordTeam) {
     var isRevealed: Boolean by mutableStateOf(false)
 }
 
-/** What the players are doing right now. */
-enum class CodeNamesPhase {
-    /** The spymaster's number is being picked; the board is dimmed. */
-    PICK_NUMBER,
-
-    /** Guessing: words get marked, the confirm lights up when enough are picked. */
-    SELECT_WORDS,
-}
-
 /**
  * One offline CodeNames round, as the team lead described it: 8 purple + 8
  * green + 7 neutral words + 1 assassin on a 24-word board; both teams hold 8
- * words and the starting team is random. One phone is passed around, the
- * spymasters peek at their words through the "show" dialog.
+ * words and the starting team is random.
  *
- * Turn flow: pick the hint number (board dimmed) → confirm → mark that many
- * words → the confirm lights up → confirming reveals the outcome and passes
- * the turn to the other team.
+ * Turn flow: the guessing player marks any number of hidden words (the
+ * confirm lights up from the first one) and confirms — the words reveal
+ * their colors, the outcome shows, and the turn passes to the other team.
+ * The spymasters on other phones scan the board QR and see their words.
  */
 class CodeNamesGame(words: List<String>, random: Random = Random.Default) {
 
@@ -47,20 +38,9 @@ class CodeNamesGame(words: List<String>, random: Random = Random.Default) {
     var turn: CodeNamesTeam by mutableStateOf(startTeam)
         private set
 
-    /** The hint number while picking it; the required mark count while guessing. */
-    var hintCount by mutableStateOf(1)
-        private set
-
-    var phase by mutableStateOf(CodeNamesPhase.PICK_NUMBER)
-        private set
-
     /** Indices of the words the guessing player has marked. */
     val selected = mutableStateListOf<Int>()
 
-    /** The team picked in the "show" dialog whose words are highlighted. */
-    var peekTeam by mutableStateOf<CodeNamesTeam?>(null)
-
-    /** Set when the game ends: the winner, or null with [assassinHitBy]. */
     var winner by mutableStateOf<CodeNamesTeam?>(null)
         private set
 
@@ -87,30 +67,16 @@ class CodeNamesGame(words: List<String>, random: Random = Random.Default) {
 
     private fun openedBy(team: WordTeam): Int = cells.count { it.team == team && it.isRevealed }
 
-    /** The stepper preview while picking the number. */
-    fun previewHint(count: Int) {
-        if (isOver || phase != CodeNamesPhase.PICK_NUMBER) return
-        hintCount = count.coerceIn(1, TEAMS_WORDS)
-    }
-
-    /** Locks the hint number; word marking starts. */
-    fun confirmHint() {
-        if (isOver || phase != CodeNamesPhase.PICK_NUMBER) return
-        peekTeam = null
-        phase = CodeNamesPhase.SELECT_WORDS
-    }
-
-    /** Marks or unmarks a hidden word while guessing. */
+    /** Marks or unmarks a hidden word. */
     fun toggleSelect(index: Int) {
-        if (isOver || phase != CodeNamesPhase.SELECT_WORDS) return
+        if (isOver) return
         val cell = cells.getOrNull(index) ?: return
         if (cell.isRevealed) return
-        peekTeam = null
         if (index in selected) selected.remove(index) else selected.add(index)
     }
 
-    val canConfirmSelection: Boolean
-        get() = phase == CodeNamesPhase.SELECT_WORDS && !isOver && selected.size == hintCount
+    /** The confirm lights up once at least one word is marked. */
+    val canConfirm: Boolean get() = !isOver && selected.isNotEmpty()
 
     /**
      * Reveals the marked words — the "what did I guess" moment — and passes
@@ -118,10 +84,9 @@ class CodeNamesGame(words: List<String>, random: Random = Random.Default) {
      * team words wins.
      */
     fun confirmSelection() {
-        if (!canConfirmSelection) return
+        if (!canConfirm) return
         val chosen = selected.mapNotNull { cells.getOrNull(it) }.distinct()
         selected.clear()
-        peekTeam = null
         chosen.forEach { it.isRevealed = true }
 
         if (chosen.any { it.team == WordTeam.ASSASSIN }) {
@@ -136,13 +101,7 @@ class CodeNamesGame(words: List<String>, random: Random = Random.Default) {
             winner = CodeNamesTeam.GREEN
             return
         }
-        passTurn()
-    }
-
-    private fun passTurn() {
         turn = if (turn == CodeNamesTeam.PURPLE) CodeNamesTeam.GREEN else CodeNamesTeam.PURPLE
-        hintCount = 1
-        phase = CodeNamesPhase.PICK_NUMBER
     }
 }
 
@@ -153,3 +112,52 @@ fun newCodeNamesGame(): CodeNamesGame =
 const val BOARD_SIZE = 24
 const val TEAMS_WORDS = 8
 const val BOARD_COLUMNS = 6
+
+// ---- Board QR codec ----
+//
+// The spymasters' phones join offline by scanning a QR that carries the whole
+// board: "BALB1|word1,word2,...|team-characters". Team characters: P purple,
+// G green, N neutral, X assassin. The assassin travels in the payload but the
+// spymasters' viewer simply never highlights it.
+
+private const val CODE_PREFIX = "BALB1"
+
+/** Serializes the board for the QR payload. */
+fun encodeBoard(cells: List<CodeNamesCell>): String {
+    val words = cells.joinToString(",") { it.word.replace(',', ' ') }
+    val teams = cells.joinToString("") { cell ->
+        when (cell.team) {
+            WordTeam.PURPLE -> "P"
+            WordTeam.GREEN -> "G"
+            WordTeam.NEUTRAL -> "N"
+            WordTeam.ASSASSIN -> "X"
+        }
+    }
+    return "$CODE_PREFIX|$words|$teams"
+}
+
+/** A read-only word tile for the spymasters' viewer. */
+data class ViewerCell(val word: String, val team: WordTeam)
+
+/**
+ * Parses a scanned payload. Returns null for anything that is not a valid
+ * Bulb board (wrong prefix, wrong size, broken team row).
+ */
+fun decodeBoard(payload: String): List<ViewerCell>? {
+    val parts = payload.trim().split("|")
+    if (parts.size != 3 || parts[0] != CODE_PREFIX) return null
+    val words = parts[1].split(",").map { it.trim() }
+    val teams = parts[2].trim()
+    if (words.size != BOARD_SIZE || teams.length != BOARD_SIZE) return null
+    if (words.any { it.isEmpty() }) return null
+    return words.mapIndexed { index, word ->
+        val team = when (teams[index]) {
+            'P' -> WordTeam.PURPLE
+            'G' -> WordTeam.GREEN
+            'X' -> WordTeam.ASSASSIN
+            'N' -> WordTeam.NEUTRAL
+            else -> return null
+        }
+        ViewerCell(word, team)
+    }
+}

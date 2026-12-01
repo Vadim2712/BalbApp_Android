@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -214,10 +215,12 @@ private fun AppRoot(
                         onClose = { myCardsVisible = false },
                     )
                 }
+                // Fades only: the screen switches orientation itself, and a
+                // slide would look jumpy across the rotation.
                 AnimatedVisibility(
                     visible = codeNamesVisible,
-                    enter = slideInVertically { it } + fadeIn(),
-                    exit = slideOutVertically { it } + fadeOut(),
+                    enter = fadeIn(tween(220)),
+                    exit = fadeOut(tween(220)),
                     label = "codeNames",
                 ) {
                     CodeNamesScreen(onClose = { codeNamesVisible = false })
