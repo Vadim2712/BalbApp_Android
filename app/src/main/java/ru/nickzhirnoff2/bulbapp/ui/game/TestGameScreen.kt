@@ -332,7 +332,10 @@ fun DotJoystickField(
     }
 
     LaunchedEffect(fieldSize) {
-        if (fieldSize.width > 0) simulation.configure(fieldSize)
+        if (fieldSize.width > 0) {
+            simulation.configure(fieldSize)
+            frameTick++ // paint the settled field at once, the loop only wakes on touch
+        }
     }
 
     Box(

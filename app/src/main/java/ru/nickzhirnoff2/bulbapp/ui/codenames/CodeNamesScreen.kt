@@ -1,5 +1,7 @@
 package ru.nickzhirnoff2.bulbapp.ui.codenames
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,12 +45,12 @@ import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength
 import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbDialog
+import ru.nickzhirnoff2.bulbapp.ui.components.BulbDanger
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
 import ru.nickzhirnoff2.bulbapp.ui.design.topSafe
 import ru.nickzhirnoff2.bulbapp.ui.i18n.bulbStrings
-import ru.nickzhirnoff2.bulbapp.ui.components.BulbDanger
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 import ru.nickzhirnoff2.bulbapp.ui.theme.Type
 import ru.nickzhirnoff2.bulbapp.ui.theme.bulbColors
@@ -57,6 +60,10 @@ private val PurpleBright = Color(0xFFB9A0EA)
 private val GreenBright = Color(0xFFD7F77E)
 private val GreenDeep = Color(0xFFABD73C)
 private val AssassinBright = Color(0xFFFF6B6F)
+
+/** The charcoal "set" pill and the lilac "show" pill, like the mockup. */
+private val SetPillDark = Color(0xFF3A3A3C)
+private val ShowPillLilac = Color(0xFFDCC7F8)
 
 /** Team accent for the current theme: deep colors on light, bright on black. */
 private fun teamAccent(team: CodeNamesTeam, isDark: Boolean): Color = when (team) {
@@ -75,11 +82,13 @@ private fun WordTeam.accent(isDark: Boolean): Color = when (this) {
 }
 
 /**
- * CodeNames exactly like the reference shot: one board card with the 6x4
- * word grid on the left and the control column on the right — team counters,
- * the turn pill, the vertical hint stepper, "set/done" and "show". While the
- * number is being picked the board is dimmed; the guessing player marks
- * words with an outline and the confirm lights up when enough are marked.
+ * CodeNames runs in landscape like the reference shot — the activity is
+ * held horizontal while this screen exists and the rest of the app stays
+ * portrait. One board card: the 6x4 word grid on the left, the control
+ * column on the right — counters, the turn pill, the vertical stepper,
+ * the charcoal "set" and the lilac "show". While the number is being
+ * picked the board is dimmed; the guessing player marks words with an
+ * outline and the confirm lights up when enough are marked.
  */
 @Composable
 fun CodeNamesScreen(onClose: () -> Unit) {
@@ -89,6 +98,12 @@ fun CodeNamesScreen(onClose: () -> Unit) {
     var game by remember(strings) { mutableStateOf(newCodeNamesGame()) }
     var peekDialogVisible by rememberSaveable { mutableStateOf(false) }
     val picking = game.phase == CodeNamesPhase.PICK_NUMBER
+
+    val activity = LocalContext.current as? Activity
+    DisposableEffect(Unit) {
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+    }
 
     Column(
         Modifier
@@ -101,8 +116,8 @@ fun CodeNamesScreen(onClose: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 13.dp, start = 30.dp, end = 30.dp)
-                .height(44.dp),
+                .padding(top = 10.dp, start = 24.dp, end = 24.dp, bottom = 4.dp)
+                .height(36.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -121,25 +136,32 @@ fun CodeNamesScreen(onClose: () -> Unit) {
             )
         }
 
-        // The board card: grid on the left, controls on the right — as on the mockup.
+        // The board card: grid on the left, controls on the right.
         Row(
             Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .padding(top = 13.dp)
-                .softDropShadow(cornerRadius = 28.dp, alpha = 0.1f, offsetY = 2.dp, blur = 4.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 4.dp)
+                .softDropShadow(cornerRadius = 26.dp, alpha = 0.1f, offsetY = 2.dp, blur = 4.dp)
+                .clip(RoundedCornerShape(26.dp))
                 .background(colors.card)
-                .glossyInnerShadows(cornerRadius = 28.dp)
+                .glossyInnerShadows(cornerRadius = 26.dp)
                 .padding(10.dp)
         ) {
             // The 6x4 word grid; dimmed while the number is being picked.
             Column(
-                Modifier.weight(1f).alpha(if (picking) 0.4f else 1f),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+                    .alpha(if (picking) 0.4f else 1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 game.cells.chunked(BOARD_COLUMNS).forEachIndexed { rowIndex, row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         row.forEachIndexed { columnIndex, cell ->
                             val index = rowIndex * BOARD_COLUMNS + columnIndex
                             CodeNamesCellView(
@@ -149,7 +171,7 @@ fun CodeNamesScreen(onClose: () -> Unit) {
                                 turnAccent = teamAccent(game.turn, colors.isDark),
                                 isDark = colors.isDark,
                                 enabled = game.phase == CodeNamesPhase.SELECT_WORDS,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).fillMaxSize(),
                                 onClick = {
                                     haptics.impact(ImpactStrength.LIGHT, 0.4f)
                                     game.toggleSelect(index)
@@ -160,25 +182,29 @@ fun CodeNamesScreen(onClose: () -> Unit) {
                 }
             }
 
-            // The control column.
+            // The control column, like on the mockup.
             Column(
-                Modifier.width(104.dp).padding(start = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier
+                    .width(150.dp)
+                    .fillMaxSize()
+                    .padding(start = 14.dp),
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TeamCounter(CodeNamesTeam.PURPLE, game.purpleOpened, Modifier.weight(1f))
-                    TeamCounter(CodeNamesTeam.GREEN, game.greenOpened, Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TeamCounter(CodeNamesTeam.PURPLE, game.purpleOpened)
+                    TeamCounter(CodeNamesTeam.GREEN, game.greenOpened)
                 }
+                Spacer(Modifier.height(6.dp))
                 TurnPill(game.turn)
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 HintStepper(
                     count = if (picking) game.hintCount else game.selected.size,
                     required = if (picking) null else game.hintCount,
                     enabled = picking && !game.isOver,
                     onCountChange = { count -> game.previewHint(count) },
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(6.dp))
                 ConfirmButton(
                     label = if (picking) strings.codenamesSet else strings.codenamesDone,
                     lit = picking || game.canConfirmSelection,
@@ -187,6 +213,7 @@ fun CodeNamesScreen(onClose: () -> Unit) {
                         if (picking) game.confirmHint() else game.confirmSelection()
                     },
                 )
+                Spacer(Modifier.height(8.dp))
                 ShowButton(title = strings.codenamesShow, onClick = { peekDialogVisible = true })
             }
         }
@@ -199,7 +226,8 @@ fun CodeNamesScreen(onClose: () -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 30.dp, vertical = 10.dp),
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 10.dp),
         )
     }
 
@@ -242,14 +270,14 @@ private fun CodeNamesCellView(
 ) {
     val peeked = peekTeam != null && cell.team == peekTeam.toWordTeam()
     val highlighted = cell.isRevealed || peeked
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
 
     val fill by animateColorAsState(
         targetValue = when {
             highlighted && cell.team != WordTeam.NEUTRAL -> cell.team.accent(isDark).copy(alpha = if (isDark) 0.22f else 0.15f)
             highlighted -> if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF8E8E93).copy(alpha = 0.15f)
             marked -> turnAccent.copy(alpha = 0.12f)
-            else -> if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F7F9)
+            else -> if (isDark) Color(0xFF2C2C2E) else Color.White
         },
         animationSpec = tween(250),
         label = "cellFill",
@@ -266,8 +294,8 @@ private fun CodeNamesCellView(
 
     Box(
         modifier
-            .aspectRatio(0.82f)
             .clip(shape)
+            .softDropShadow(cornerRadius = 16.dp, alpha = 0.12f, offsetY = 2.dp, blur = 5.dp)
             .background(fill)
             .border(
                 width = when {
@@ -284,14 +312,13 @@ private fun CodeNamesCellView(
                 enabled = enabled && !cell.isRevealed,
                 onClick = onClick,
             )
-            .padding(horizontal = 3.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         val wordSize = when (cell.word.length) {
-            in 0..5 -> 10.sp
-            in 6..8 -> 8.5.sp
-            in 9..11 -> 7.5.sp
-            else -> 6.5.sp
+            in 0..6 -> 14.sp
+            in 7..9 -> 12.sp
+            else -> 10.sp
         }
         Text(
             cell.word,
@@ -305,27 +332,26 @@ private fun CodeNamesCellView(
     }
 }
 
-/** "● n/8" for one of the teams. */
+/** "● n/8" for one of the teams, bare on the card like the mockup. */
 @Composable
 private fun TeamCounter(team: CodeNamesTeam, opened: Int, modifier: Modifier = Modifier) {
     val colors = bulbColors()
     Row(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(if (colors.isDark) colors.fieldFocus else Color(0xFFF1F1F3))
-            .padding(horizontal = 6.dp, vertical = 7.dp),
+            .background(if (colors.isDark) colors.fieldFocus else Color.Transparent)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
     ) {
         Box(
             Modifier
-                .size(8.dp)
+                .size(9.dp)
                 .background(teamAccent(team, colors.isDark), CircleShape)
         )
-        Spacer(Modifier.size(4.dp))
+        Spacer(Modifier.size(5.dp))
         Text(
             "$opened/$TEAMS_WORDS",
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.text,
         )
@@ -338,24 +364,29 @@ private fun TurnPill(team: CodeNamesTeam) {
     val strings = bulbStrings()
     val colors = bulbColors()
     val label = if (team == CodeNamesTeam.PURPLE) strings.teamPurple else strings.teamGreen
+    val accent = teamAccent(team, colors.isDark)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             strings.codenamesTurn,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             color = colors.textSecondary,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             label,
-            fontSize = 11.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = if (colors.isDark) colors.backMain else Color.White,
+            color = when {
+                colors.isDark -> colors.backMain
+                team == CodeNamesTeam.GREEN -> Color(0xFF243312)
+                else -> Color.White
+            },
             textAlign = TextAlign.Center,
             maxLines = 1,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(teamAccent(team, colors.isDark))
-                .padding(horizontal = 6.dp, vertical = 5.dp),
+                .background(accent)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
 }
@@ -374,10 +405,10 @@ private fun HintStepper(
         StepButton(enabled = enabled && required == null && count > 1, label = "-", onClick = { onCountChange(count - 1) })
         Text(
             label,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.SemiBold,
-            color = colors.text.copy(alpha = 1f),
-            modifier = Modifier.padding(vertical = 2.dp),
+            color = colors.text,
+            modifier = Modifier.padding(vertical = 1.dp),
         )
         StepButton(enabled = enabled && required == null && count < TEAMS_WORDS, label = "+", onClick = { onCountChange(count + 1) })
     }
@@ -388,7 +419,7 @@ private fun StepButton(enabled: Boolean, label: String, onClick: () -> Unit) {
     val colors = bulbColors()
     Box(
         Modifier
-            .size(36.dp)
+            .size(34.dp)
             .clip(CircleShape)
             .background(if (enabled) colors.fieldFocus else Color.Transparent)
             .clickable(
@@ -408,7 +439,7 @@ private fun StepButton(enabled: Boolean, label: String, onClick: () -> Unit) {
     }
 }
 
-/** The set/done capsule: lit when actionable, dimmed otherwise. */
+/** The charcoal "set"/"done" capsule: lit when actionable, dimmed otherwise. */
 @Composable
 private fun ConfirmButton(label: String, lit: Boolean, onClick: () -> Unit) {
     Box(
@@ -416,7 +447,7 @@ private fun ConfirmButton(label: String, lit: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .alpha(if (lit) 1f else 0.35f)
             .clip(RoundedCornerShape(50))
-            .background(StartAccent)
+            .background(SetPillDark)
             .glossyInnerShadows(cornerRadius = 24.dp, depth = 3.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -424,12 +455,12 @@ private fun ConfirmButton(label: String, lit: Boolean, onClick: () -> Unit) {
                 enabled = lit,
                 onClick = onClick,
             )
-            .padding(horizontal = 4.dp, vertical = 11.dp),
+            .padding(horizontal = 4.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 1,
@@ -438,28 +469,27 @@ private fun ConfirmButton(label: String, lit: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The quiet "show" capsule in the app look. */
+/** The lilac "show" capsule like the mockup. */
 @Composable
 private fun ShowButton(title: String, onClick: () -> Unit) {
-    val colors = bulbColors()
     Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(50))
-            .background(PurpleBright.copy(alpha = if (colors.isDark) 0.25f else 0.3f))
+            .background(ShowPillLilac)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 4.dp, vertical = 11.dp),
+            .padding(horizontal = 4.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             title,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            color = colors.text,
+            color = Color(0xFF241A33),
             maxLines = 1,
             textAlign = TextAlign.Center,
         )
