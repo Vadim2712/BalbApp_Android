@@ -253,16 +253,17 @@ private fun ChallengeHeader(
                 .padding(top = 13.dp)
                 .padding(bottom = 34.dp)
         ) {
-            Row(
+            // The exit link and the type chip overlay in one box, so the chip
+            // sits exactly on the screen center regardless of the exit width.
+            Box(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .height(30.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable(onClick = onExit),
+                    modifier = Modifier.align(Alignment.CenterStart).clickable(onClick = onExit),
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_chevron_left),
@@ -278,11 +279,9 @@ private fun ChallengeHeader(
                     )
                 }
 
-                Spacer(Modifier.weight(1f))
-
-                ChallengeTypeChip(type = challenge.type, palette = palette)
-
-                Spacer(Modifier.weight(1f))
+                Box(Modifier.align(Alignment.Center)) {
+                    ChallengeTypeChip(type = challenge.type, palette = palette)
+                }
             }
 
             Text(

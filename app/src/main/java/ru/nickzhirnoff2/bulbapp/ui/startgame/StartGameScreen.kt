@@ -399,7 +399,9 @@ private fun TruthDareRow(
                 indication = null,
             ) { onToggle(type) }
     ) {
-        // Accent wash, rim and halo of the selected row.
+        // Accent wash, rim and halo of the selected row. The highlight follows
+        // the row's real shape — square at the junction — so it covers the
+        // whole button without clipped stubs where the rows meet.
         if (glowStrength > 0f) {
             Box(
                 Modifier
@@ -409,6 +411,7 @@ private fun TruthDareRow(
                         cornerRadius = 32.dp,
                         glow = OptionGlow.Soft,
                         glowStrength = glowStrength,
+                        cornerShape = rowShape,
                     )
             )
         }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -56,10 +57,15 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength
 import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
+import ru.nickzhirnoff2.bulbapp.data.service.TestsService
+import ru.nickzhirnoff2.bulbapp.models.TestAnswer
+import ru.nickzhirnoff2.bulbapp.models.TestDefinition
 import ru.nickzhirnoff2.bulbapp.models.TestQuestion
+import ru.nickzhirnoff2.bulbapp.models.TestResult
 import ru.nickzhirnoff2.bulbapp.ui.design.blockOverflowTaps
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
@@ -102,23 +108,58 @@ class TestGameSession(questions: List<TestQuestion>) {
         index = 0
         answers = List(questions.size) { Offset.Zero }
     }
+
+    /**
+     * The answer sheet for the backend: stick positions as -1..1 values,
+     * up (negative y) is supportive. The untouched stick is neutral.
+     */
+    fun answersForSubmit(): List<TestAnswer> = questions.mapIndexed { index, question ->
+        val offset = answers[index]
+        val value = if (offset == Offset.Zero) 0.0
+        else (-offset.y / 600f).coerceIn(-1f, 1f).toDouble()
+        TestAnswer(questionId = question.id, value = value)
+    }
 }
 
 /**
  * Tests: a statement and the dot field where the answer is the stick position.
- * Runs on the mock questions until the Tests API exists.
+ * The deck comes from the backend catalog; when it is unreachable or empty the
+ * bundled statements are used and the result stays a local estimate.
  */
 @Composable
-fun TestGameScreen(onDismiss: () -> Unit) {
+fun TestGameScreen(tests: TestsService, onDismiss: () -> Unit) {
     val strings = bulbStrings()
-    val session = remember(strings) { TestGameSession(TestQuestion.mocks()) }
+
+    // The backend deck when available, the bundled statements otherwise.
+    var session by remember { mutableStateOf<TestGameSession?>(null) }
+    var definition by remember { mutableStateOf<TestDefinition?>(null) }
+    LaunchedEffect(tests, strings) {
+        val remote = runCatching {
+            tests.listTests(limit = 1).firstOrNull()?.let { tests.fetchTest(it.id) }
+        }.getOrNull()
+        definition = remote?.takeIf { it.questions.isNotEmpty() }
+        session = TestGameSession(definition?.questions ?: TestQuestion.mocks())
+    }
+
     var showResult by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<TestResult?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val game = session
+    if (game == null) {
+        // A brief blank frame while the deck is loading.
+        Box(Modifier.fillMaxSize().background(bulbColors().backMain))
+        return
+    }
 
     if (showResult) {
         TestResultScreen(
-            answers = session.answers,
+            answers = game.answers,
+            result = result,
             onStartAgain = {
-                session.reset()
+                game.reset()
+                result = null
                 showResult = false
             },
         )
@@ -166,7 +207,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    session.progressText,
+                    game.progressText,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
                     color = bulbColors().text,
@@ -175,7 +216,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
             }
 
             androidx.compose.animation.AnimatedContent(
-                targetState = session.current,
+                targetState = game.current,
                 transitionSpec = {
                     androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut()
                 },
@@ -199,20 +240,21 @@ fun TestGameScreen(onDismiss: () -> Unit) {
             Spacer(Modifier.weight(1f))
 
             DotJoystickField(
-                offset = session.currentAnswer,
-                onOffsetChange = session::setAnswer,
+                offset = game.currentAnswer,
+                onOffsetChange = game::setAnswer,
                 modifier = Modifier.fillMaxWidth().height(304.dp),
             )
 
-            Spacer(Modifier.height(41.dp))
+            Spacer(Modifier.height(24.dp))
 
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 29.dp, vertical = 4.dp),
+                    .padding(horizontal = 29.dp)
+                    .padding(bottom = 22.dp),
                 horizontalArrangement = Arrangement.spacedBy(30.dp),
             ) {
-                val canGoBack = session.canGoBack
+                val canGoBack = game.canGoBack
                 Box(
                     Modifier
                         .weight(1f)
@@ -225,7 +267,7 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             enabled = canGoBack,
-                        ) { session.goBack() },
+                        ) { game.goBack() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -249,19 +291,37 @@ fun TestGameScreen(onDismiss: () -> Unit) {
                     Modifier
                         .weight(1f)
                         .height(52.dp)
+                        .alpha(if (submitting) 0.6f else 1f)
                         .softDropShadow(cornerRadius = 26.dp, alpha = 0.15f, offsetY = 4.dp, blur = 7.5.dp)
                         .background(StartAccent, RoundedCornerShape(50))
                         .glossyInnerShadows(cornerRadius = 26.dp, depth = 4.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
+                            enabled = !submitting,
                         ) {
-                            if (!session.goNext()) showResult = true
+                            if (!game.goNext()) {
+                                val def = definition
+                                if (def == null) {
+                                    // Offline: the result screen scores the sheet locally.
+                                    showResult = true
+                                } else {
+                                    submitting = true
+                                    scope.launch {
+                                        // A failed submit keeps the local estimate.
+                                        result = runCatching {
+                                            tests.submitAnswers(def.id, game.answersForSubmit())
+                                        }.getOrNull()
+                                        submitting = false
+                                        showResult = true
+                                    }
+                                }
+                            }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        if (session.isLast) strings.finishButton else strings.nextButton,
+                        if (game.isLast) strings.finishButton else strings.nextButton,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,

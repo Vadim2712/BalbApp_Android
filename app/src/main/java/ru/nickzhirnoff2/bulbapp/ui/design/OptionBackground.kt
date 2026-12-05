@@ -9,11 +9,14 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import ru.nickzhirnoff2.bulbapp.ui.theme.StartAccent
 
 /** Selection glow strength for start-screen options. */
@@ -40,24 +43,46 @@ private val SelectedTint = StartAccent.copy(alpha = 0.16f)
  * halo bleeding past the edges, a light accent wash on the surface and a
  * bright rim along the edge, so the choice reads in both themes. [glowStrength]
  * animates 0..1 for the appear/disappear transition.
+ *
+ * [cornerShape] overrides the uniform [cornerRadius]: rows that join into one
+ * container (Truth/Dare) pass their real shape — square at the junction — so
+ * the rim and the halo follow the edges instead of leaving clipped stubs.
  */
 fun Modifier.optionBackground(
     fill: Color,
     cornerRadius: Dp,
     glow: OptionGlow = OptionGlow.None,
     glowStrength: Float = 1f,
+    cornerShape: Shape? = null,
 ): Modifier = drawBehind {
     val r = cornerRadius.toPx()
     val strength = glowStrength.coerceIn(0f, 1f)
     val selected = glow != OptionGlow.None && strength > 0f
 
-    val path = Path().apply {
-        addRoundRect(
+    val rect = Rect(0f, 0f, size.width, size.height)
+    val shape: Shape = cornerShape ?: RoundedCornerShape(cornerRadius)
+    val outline = shape.createOutline(size, layoutDirection, this)
+
+    fun outlineRect(spread: Float): RoundRect = when (outline) {
+        is Outline.Rounded -> {
+            val base = outline.roundRect
             RoundRect(
-                rect = Rect(0f, 0f, size.width, size.height),
-                cornerRadius = CornerRadius(r),
+                rect = Rect(base.left - spread, base.top - spread, base.right + spread, base.bottom + spread),
+                topLeft = grow(base.topLeftCornerRadius, spread),
+                topRight = grow(base.topRightCornerRadius, spread),
+                bottomRight = grow(base.bottomRightCornerRadius, spread),
+                bottomLeft = grow(base.bottomLeftCornerRadius, spread),
             )
+        }
+        else -> RoundRect(
+            rect = Rect(-spread, -spread, size.width + spread, size.height + spread),
+            cornerRadius = CornerRadius(r + spread),
         )
+    }
+
+    val path = when (outline) {
+        is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+        else -> Path().apply { addRect(rect) }
     }
 
     if (selected) {
@@ -65,29 +90,20 @@ fun Modifier.optionBackground(
         // around the edges stays visible on any backdrop.
         val haloSpread = if (glow == OptionGlow.Strong) 5.dp.toPx() else 2.5.dp.toPx()
         val haloAlpha = if (glow == OptionGlow.Strong) 0.9f else 0.65f
-        drawRoundRect(
+        drawPath(
+            Path().apply { addRoundRect(outlineRect(haloSpread)) },
             color = GlowWide.copy(alpha = GlowWide.alpha * haloAlpha * strength),
-            topLeft = Offset(-haloSpread, -haloSpread),
-            size = Size(size.width + haloSpread * 2, size.height + haloSpread * 2),
-            cornerRadius = CornerRadius(r + haloSpread),
         )
     }
 
-    drawRoundRect(color = fill, cornerRadius = CornerRadius(r))
+    drawPath(path, color = fill)
 
     if (selected) {
         clipPath(path) {
             // Accent wash so the selected surface itself changes color.
-            drawRoundRect(
-                color = SelectedTint.copy(alpha = SelectedTint.alpha * strength),
-                cornerRadius = CornerRadius(r),
-            )
+            drawPath(path, color = SelectedTint.copy(alpha = SelectedTint.alpha * strength))
             // Bright rim just inside the edge.
-            drawRoundRect(
-                color = GlowTight.copy(alpha = 0.95f * strength),
-                cornerRadius = CornerRadius(r),
-                style = Stroke(width = 2.dp.toPx()),
-            )
+            drawPath(path, color = GlowTight.copy(alpha = 0.95f * strength), style = Stroke(width = 2.dp.toPx()))
         }
     }
 
@@ -113,3 +129,6 @@ fun Modifier.optionBackground(
         )
     }
 }
+
+private fun grow(corner: CornerRadius, spread: Float): CornerRadius =
+    CornerRadius(corner.x + spread, corner.y + spread)

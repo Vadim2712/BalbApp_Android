@@ -31,10 +31,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
+import java.time.OffsetDateTime
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import ru.nickzhirnoff2.bulbapp.models.TestResult
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbButton
 import ru.nickzhirnoff2.bulbapp.ui.design.glossyInnerShadows
 import ru.nickzhirnoff2.bulbapp.ui.design.softDropShadow
@@ -52,6 +54,11 @@ private val scaleBarColors = listOf(
     Color(0xFFF2C94C),
 )
 
+/** Parses the backend RFC3339 stamp; null falls back to "now". */
+private fun String.toDate(): Date? = runCatching {
+    Date.from(OffsetDateTime.parse(this).toInstant())
+}.getOrNull()
+
 /** Maps the stick answer to a 0..100 score: up is supportive, down is against. */
 private fun answerToScore(offset: Offset): Int {
     if (offset == Offset.Zero) return 50
@@ -61,31 +68,39 @@ private fun answerToScore(offset: Offset): Int {
 
 /**
  * The tests result: the overall score on the ruler, the profile by scales,
- * the detailed analysis and the start-again button. Runs fully on mocks
- * until the backend computes the real breakdown.
+ * the detailed analysis and the start-again button. A server-scored attempt
+ * wins when it is present; otherwise the sheet is estimated locally.
  */
 @Composable
-fun TestResultScreen(answers: List<Offset>, onStartAgain: () -> Unit) {
+fun TestResultScreen(answers: List<Offset>, result: TestResult? = null, onStartAgain: () -> Unit) {
     val colors = bulbColors()
     val strings = bulbStrings()
-    val score = if (answers.isEmpty()) 50
-    else answers.sumOf { answerToScore(it).toDouble() }.toInt() / answers.size
 
-    val breakdown = listOf(
-        (score - 62).coerceIn(0, 100),
-        score,
-        0,
-        (score * 0.8f).toInt(),
-        (score * 0.36f).toInt(),
-    )
+    val score = result?.overall
+        ?: if (answers.isEmpty()) 50
+        else answers.sumOf { answerToScore(it).toDouble() }.toInt() / answers.size
+
+    // The real scales when the backend scored the attempt, the legacy five
+    // bars otherwise.
+    val breakdown = result?.scores
+        ?.map { it.title to it.score }
+        ?: strings.scaleLabels.mapIndexed { index, label ->
+            label to when (index) {
+                0 -> (score - 62).coerceIn(0, 100)
+                1 -> score
+                2 -> 0
+                3 -> (score * 0.8f).toInt()
+                else -> (score * 0.36f).toInt()
+            }
+        }
     val verdict = when {
         score < 25 -> strings.verdictAgainst
         score < 50 -> strings.verdictNeutral
         score < 75 -> strings.verdictSupportive
         else -> strings.verdictVerySupportive
     }
-    val dateText = remember(strings) {
-        SimpleDateFormat("d MMM", AppLanguageHolder.locale).format(Date())
+    val dateText = remember(result?.completedAt, strings) {
+        SimpleDateFormat("d MMM", AppLanguageHolder.locale).format(result?.completedAt?.toDate() ?: Date())
     }
 
     Column(
@@ -214,10 +229,9 @@ private fun ScoreCard(score: Int, verdict: String) {
     }
 }
 
-/** The five-scale profile: a bar per scale with the value on top. */
+/** The scale profile: a bar per scale with the value on top. */
 @Composable
-private fun BreakdownCard(breakdown: List<Int>) {
-    val strings = bulbStrings()
+private fun BreakdownCard(breakdown: List<Pair<String, Int>>) {
     val colors = bulbColors()
     val maxBarHeight = 110.dp
 
@@ -235,7 +249,7 @@ private fun BreakdownCard(breakdown: List<Int>) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
-            breakdown.forEachIndexed { index, value ->
+            breakdown.forEachIndexed { index, (label, value) ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -255,15 +269,15 @@ private fun BreakdownCard(breakdown: List<Int>) {
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        scaleBarColors[index].copy(alpha = 0.55f),
-                                        scaleBarColors[index],
+                                        scaleBarColors[index % scaleBarColors.size].copy(alpha = 0.55f),
+                                        scaleBarColors[index % scaleBarColors.size],
                                     )
                                 ),
                                 RoundedCornerShape(8.dp),
                             )
                     )
                     Text(
-                        strings.scaleLabels[index],
+                        label,
                         fontSize = 9.sp,
                         maxLines = 1,
                         color = colors.textSecondary,

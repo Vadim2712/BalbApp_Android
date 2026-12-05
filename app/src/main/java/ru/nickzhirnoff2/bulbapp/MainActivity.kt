@@ -264,7 +264,10 @@ private fun AppRoot(
                     label = "testGame",
                 ) {
                     if (lastTestGameVisible) {
-                        TestGameScreen(onDismiss = { testGameVisible = false })
+                        TestGameScreen(
+                            tests = environment.testsService,
+                            onDismiss = { testGameVisible = false },
+                        )
                     }
                 }
             }

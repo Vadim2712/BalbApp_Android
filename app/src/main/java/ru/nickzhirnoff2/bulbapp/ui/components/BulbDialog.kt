@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -73,7 +75,7 @@ fun BulbDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.45f))
@@ -84,6 +86,9 @@ fun BulbDialog(
                 ),
             contentAlignment = Alignment.Center,
         ) {
+            // 86% of the screen, capped: `widthIn` after `fillMaxWidth` loses
+            // to the forced width, so the cap is computed explicitly.
+            val cardWidth = minOf(maxWidth * 0.86f, 340.dp)
             AnimatedVisibility(
                 visibleState = shown,
                 enter = fadeIn(tween(180)) + scaleIn(
@@ -94,8 +99,7 @@ fun BulbDialog(
             ) {
                 Column(
                     modifier
-                        .fillMaxWidth(0.86f)
-                        .widthIn(max = 340.dp)
+                        .width(cardWidth)
                         .softDropShadow(cornerRadius = 28.dp, alpha = 0.22f, offsetY = 6.dp, blur = 14.dp)
                         .clip(RoundedCornerShape(28.dp))
                         .background(colors.card)

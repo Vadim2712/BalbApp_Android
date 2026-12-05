@@ -9,13 +9,18 @@ import retrofit2.Retrofit
 import ru.nickzhirnoff2.bulbapp.data.session.SessionStore
 import java.util.concurrent.TimeUnit
 
-/** Keeps gateway routing intact when the emulator reaches the host machine. */
+/**
+ * Keeps gateway routing intact when the backend is reached by IP (the
+ * emulator's 10.0.2.2 or the host's LAN IP): Traefik routes by the
+ * `api.localhost` Host header, so it is attached explicitly.
+ */
 val gatewayInterceptor = Interceptor { chain ->
     var request = chain.request()
-    if (BackendConfig.isEmulator &&
-        request.url.host == BackendConfig.EMULATOR_HOST &&
-        request.header("Host") == null
-    ) {
+    val host = request.url.host
+    val toGateway = host == BackendConfig.EMULATOR_HOST ||
+        host == BackendConfig.DEVICE_HOST ||
+        host == "localhost"
+    if (toGateway && request.header("Host") == null) {
         request = request.newBuilder()
             .header("Host", BackendConfig.HOST_ALIAS)
             .build()

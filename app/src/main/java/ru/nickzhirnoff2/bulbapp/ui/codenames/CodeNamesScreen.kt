@@ -2,7 +2,6 @@ package ru.nickzhirnoff2.bulbapp.ui.codenames
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -12,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,10 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
+import com.google.zxing.BarcodeFormat
+import com.journeyapps.barcodescanner.BarcodeCallback
+import com.journeyapps.barcodescanner.DecoratedBarcodeView
+import com.journeyapps.barcodescanner.DefaultDecoderFactory
 import kotlinx.coroutines.delay
 import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength
@@ -129,31 +133,15 @@ fun CodeNamesScreen(onClose: () -> Unit) {
         onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
     }
 
-    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-        val contents = result.contents
-        if (contents == null) {
-            route = CodeNamesRoute.Chooser
-            return@rememberLauncherForActivityResult
-        }
+    val onScanResult = { contents: String ->
         val board = decodeBoard(contents)
         if (board == null) {
             invalidQr = true
+            route = CodeNamesRoute.Chooser
         } else {
             route = CodeNamesRoute.Viewer(board)
         }
-    }
-
-    LaunchedEffect(route) {
-        if (route == CodeNamesRoute.Scan) {
-            scanLauncher.launch(
-                ScanOptions().apply {
-                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                    setPrompt(strings.codenamesScanPrompt)
-                    setBeepEnabled(false)
-                    setOrientationLocked(true)
-                }
-            )
-        }
+        Unit
     }
 
     when (val current = route) {
@@ -171,10 +159,9 @@ fun CodeNamesScreen(onClose: () -> Unit) {
 
         CodeNamesRoute.Game -> GameScreen(onClose = onClose)
 
-        CodeNamesRoute.Scan -> Box(
-            Modifier
-                .fillMaxSize()
-                .background(colors.backMain)
+        CodeNamesRoute.Scan -> ScanScreen(
+            onBack = { route = CodeNamesRoute.Chooser },
+            onScanned = onScanResult,
         )
 
         is CodeNamesRoute.Viewer -> ViewerScreen(
@@ -311,6 +298,104 @@ private fun ChooserCard(
     }
 }
 
+// ---- Scanner (portrait) ----
+
+/**
+ * The portrait QR scanner: an embedded ZXing view framed in the app styling.
+ * It runs in-process instead of the library's landscape-locked capture
+ * activity, so the preview stands upright and the back camera stays
+ * unmirrored.
+ */
+@Composable
+private fun ScanScreen(onBack: () -> Unit, onScanned: (String) -> Unit) {
+    val strings = bulbStrings()
+    val colors = bulbColors()
+    val context = LocalContext.current
+
+    // One decode per session: the camera keeps firing, the route changes once.
+    var handled by remember { mutableStateOf(false) }
+    val barcodeView = remember {
+        DecoratedBarcodeView(context).apply {
+            barcodeView.decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
+            // Our own caption above the frame replaces the library's status line.
+            statusView.visibility = android.view.View.GONE
+            decodeContinuous(BarcodeCallback { result ->
+                val text = result.text ?: return@BarcodeCallback
+                if (!handled) {
+                    handled = true
+                    onScanned(text)
+                }
+            })
+        }
+    }
+
+    DisposableEffect(Unit) {
+        barcodeView.resume()
+        onDispose { barcodeView.pause() }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(colors.backMain)
+            .topSafe()
+            .blockOverflowTaps()
+            .padding(horizontal = 24.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 13.dp)
+                .height(44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable(onClick = onBack),
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_left),
+                    contentDescription = strings.exit,
+                    tint = colors.text.copy(alpha = 0.7f),
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.size(3.dp))
+                Text(
+                    strings.exit,
+                    fontSize = 16.sp,
+                    color = colors.text.copy(alpha = 0.7f),
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            strings.codenamesScanPrompt,
+            fontSize = 16.sp,
+            lineHeight = 21.sp,
+            fontWeight = FontWeight.Medium,
+            color = colors.text,
+        )
+        Spacer(Modifier.height(16.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .softDropShadow(cornerRadius = 28.dp, alpha = 0.18f, offsetY = 4.dp, blur = 10.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color.Black)
+                .padding(10.dp),
+        ) {
+            AndroidView(
+                factory = { barcodeView },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(20.dp)),
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
 // ---- Game (landscape) ----
 
 /** Landscape game: full-bleed board on the left, controls on the right. */
@@ -323,6 +408,8 @@ private fun GameScreen(onClose: () -> Unit) {
     var game by remember { mutableStateOf(newCodeNamesGame()) }
     var showQr by remember { mutableStateOf(false) }
     var showResult by remember { mutableStateOf(true) }
+    // After the game the "view board" mode uncovers every remaining cell.
+    var revealBoard by remember { mutableStateOf(false) }
     var exitRequested by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
 
@@ -378,15 +465,19 @@ private fun GameScreen(onClose: () -> Unit) {
                         ) {
                             row.forEachIndexed { columnIndex, cell ->
                                 val index = rowIndex * BOARD_COLUMNS + columnIndex
+                                val postmortem = game.isOver && revealBoard
                                 CodeNamesCellView(
                                     cell = cell,
                                     marked = index in game.selected,
                                     turnAccent = teamAccent(game.turn, colors.isDark),
                                     isDark = colors.isDark,
+                                    postmortem = postmortem,
                                     modifier = Modifier.weight(1f).fillMaxSize(),
                                     onClick = {
-                                        haptics.impact(ImpactStrength.LIGHT, 0.4f)
-                                        game.toggleSelect(index)
+                                        if (!postmortem) {
+                                            haptics.impact(ImpactStrength.LIGHT, 0.4f)
+                                            game.toggleSelect(index)
+                                        }
                                     },
                                 )
                             }
@@ -485,19 +576,21 @@ private fun GameScreen(onClose: () -> Unit) {
             title = resultTitle,
             titleColor = resultAccent,
             confirmLabel = strings.playAgain,
-            onDismiss = { showResult = false },
+            onDismiss = { showResult = false; revealBoard = true },
             onConfirm = {
                 game = newCodeNamesGame()
                 showResult = true
+                revealBoard = false
             },
         ) {
             Spacer(Modifier.height(12.dp))
-            ResultLink(strings.codenamesViewBoard) { showResult = false }
+            // The post-mortem board: everything uncovered, unopened cells dimmer.
+            ResultLink(strings.codenamesViewBoard) { showResult = false; revealBoard = true }
             ResultLink(strings.codenamesExit, color = BulbDanger) { exitGame() }
         }
     }
 
-    // The board QR for the spymasters' phones, full-screen on white.
+    // The board QR for the spymasters' phones, in a compact popup card.
     if (showQr) {
         QrOverlay(payload = encodeBoard(game.cells), onClose = { showQr = false })
     }
@@ -505,20 +598,21 @@ private fun GameScreen(onClose: () -> Unit) {
 
 // ---- QR overlay and viewer ----
 
-/** Full-screen white sheet with the board QR for the spymasters to scan. */
+/** A compact app-styled card with the board QR for the spymasters to scan. */
 @Composable
 private fun QrOverlay(payload: String, onClose: () -> Unit) {
     val strings = bulbStrings()
+    val colors = bulbColors()
     val bitmap = rememberQrBitmap(payload)
 
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(Color.Black.copy(alpha = 0.45f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -526,12 +620,44 @@ private fun QrOverlay(payload: String, onClose: () -> Unit) {
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Shrink in landscape so the card always fits the short side.
+            val qrSize = (maxHeight - 150.dp).coerceAtMost(230.dp).coerceAtLeast(160.dp)
+            Column(
+                Modifier
+                    .width(320.dp)
+                    .softDropShadow(cornerRadius = 28.dp, alpha = 0.22f, offsetY = 6.dp, blur = 14.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(colors.card)
+                    .glossyInnerShadows(cornerRadius = 28.dp, depth = 4.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // The close handle sits inside the card, above the code.
+                Box(Modifier.fillMaxWidth().height(30.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        contentDescription = strings.close,
+                        tint = colors.text.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .size(24.dp)
+                            .clickable(onClick = onClose),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                // The code itself stays on white — scanners need the contrast.
                 bitmap?.let {
                     Box(
                         Modifier
-                            .size(300.dp)
-                            .clip(RoundedCornerShape(18.dp)),
+                            .size(qrSize)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.White)
+                            .padding(10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.foundation.Image(
@@ -541,27 +667,18 @@ private fun QrOverlay(payload: String, onClose: () -> Unit) {
                         )
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
                     strings.codenamesQrCaption,
-                    fontSize = 16.sp,
-                    lineHeight = 21.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF1C1C1E),
+                    color = colors.textSecondary,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 40.dp),
+                    maxLines = 2,
+                    modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
-            Icon(
-                painterResource(R.drawable.ic_close),
-                contentDescription = strings.close,
-                tint = Color(0xFF1C1C1E),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(22.dp)
-                    .size(26.dp)
-                    .clickable(onClick = onClose),
-            )
         }
     }
 }
@@ -670,14 +787,27 @@ private fun CodeNamesCellView(
     turnAccent: Color,
     isDark: Boolean,
     modifier: Modifier = Modifier,
+    postmortem: Boolean = false,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
+    // Post-mortem: the true team shows through, but a cell nobody opened
+    // stays visibly dimmer than the ones the players got to.
+    val showTeam = cell.isRevealed || postmortem
+    val unopened = postmortem && !cell.isRevealed
 
     val fill by animateColorAsState(
         targetValue = when {
-            cell.isRevealed && cell.team != WordTeam.NEUTRAL -> cell.team.accent(isDark).copy(alpha = if (isDark) 0.22f else 0.15f)
-            cell.isRevealed -> if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF8E8E93).copy(alpha = 0.15f)
+            showTeam && cell.team != WordTeam.NEUTRAL ->
+                cell.team.accent(isDark).copy(
+                    alpha = if (unopened) {
+                        if (isDark) 0.10f else 0.07f
+                    } else {
+                        if (isDark) 0.22f else 0.15f
+                    },
+                )
+            showTeam && unopened -> if (isDark) Color(0xFF3A3A3C) else Color(0xFFEDEDED)
+            showTeam -> if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF8E8E93).copy(alpha = 0.15f)
             marked -> turnAccent.copy(alpha = 0.12f)
             else -> if (isDark) Color(0xFF2C2C2E) else Color.White
         },
@@ -687,6 +817,8 @@ private fun CodeNamesCellView(
     val border by animateColorAsState(
         targetValue = when {
             cell.isRevealed -> cell.team.accent(isDark)
+            unopened && cell.team != WordTeam.NEUTRAL -> cell.team.accent(isDark).copy(alpha = 0.45f)
+            unopened -> bulbColors().text.copy(alpha = 0.3f)
             marked -> turnAccent
             else -> Color.Transparent
         },
@@ -702,6 +834,7 @@ private fun CodeNamesCellView(
             .border(
                 width = when {
                     cell.isRevealed -> 1.5.dp
+                    unopened -> 1.dp
                     marked -> 2.dp
                     else -> 0.dp
                 },
@@ -728,7 +861,13 @@ private fun CodeNamesCellView(
             lineHeight = wordSize * 1.15,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
-            color = bulbColors().text.copy(alpha = if (cell.isRevealed) 1f else 0.9f),
+            color = bulbColors().text.copy(
+                alpha = when {
+                    cell.isRevealed -> 1f
+                    unopened -> 0.55f
+                    else -> 0.9f
+                },
+            ),
             maxLines = 2,
         )
     }
