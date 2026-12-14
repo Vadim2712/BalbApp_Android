@@ -32,6 +32,16 @@ data class LoginRequestDto(val email: String, val password: String)
 @Serializable
 data class RefreshRequestDto(@SerialName("refresh_token") val refreshToken: String)
 
+/** PATCH /me: every provided field is updated, omitted ones stay untouched. */
+@Serializable
+data class UpdateProfileRequestDto(
+    val username: String? = null,
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("address_form") val addressForm: String? = null,
+    @SerialName("avatar_index") val avatarIndex: Int? = null,
+    @SerialName("background_index") val backgroundIndex: Int? = null,
+)
+
 @Serializable
 data class StartSessionRequestDto(
     val type: Int? = null,
@@ -65,16 +75,22 @@ data class MessageResponseDto(val message: String? = null)
 data class UserResponseDto(
     val id: String,
     val username: String? = null,
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("address_form") val addressForm: String? = null,
     val email: String? = null,
     @SerialName("avatar_index") val avatarIndex: Int? = null,
+    @SerialName("background_index") val backgroundIndex: Int? = null,
     @SerialName("is_verified") val isVerified: Boolean? = null,
     @SerialName("created_at") val createdAt: String? = null,
 ) {
     fun toModel() = UserProfile(
         id = id,
         username = username,
+        displayName = displayName,
+        addressForm = addressForm,
         email = email,
         avatarIndex = avatarIndex ?: 1,
+        backgroundIndex = backgroundIndex ?: 1,
         isVerified = isVerified ?: false,
         createdAt = createdAt,
     )

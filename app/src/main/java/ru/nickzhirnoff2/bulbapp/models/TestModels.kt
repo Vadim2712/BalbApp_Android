@@ -5,6 +5,10 @@ data class TestDefinition(
     val id: Long,
     val version: Int,
     val title: String,
+    val description: String? = null,
+    val estimatedMinutes: Int? = null,
+    /** Localized category titles, in the backend's order. */
+    val categories: List<String> = emptyList(),
     val questions: List<TestQuestion>,
 )
 
@@ -12,6 +16,8 @@ data class TestDefinition(
 data class TestSummary(
     val id: Long,
     val title: String,
+    val description: String? = null,
+    val estimatedMinutes: Int? = null,
 )
 
 /** An answer to submit: the stick position from -1 (against) to +1 (supportive). */

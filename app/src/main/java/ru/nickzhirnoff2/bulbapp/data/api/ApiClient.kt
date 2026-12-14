@@ -10,19 +10,19 @@ import ru.nickzhirnoff2.bulbapp.data.session.SessionStore
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps gateway routing intact when the backend is reached by IP (the
- * emulator's 10.0.2.2 or the host's LAN IP): Traefik routes by the
- * `api.localhost` Host header, so it is attached explicitly.
+ * Keeps local gateway routing intact when the dev backend is reached by IP
+ * (the emulator's 10.0.2.2 or localhost over adb reverse): the local Traefik
+ * routes by the `api.localhost` Host header, so it is attached explicitly.
+ * Production requests (https://api.balb.app) carry the right Host naturally
+ * and pass through untouched.
  */
 val gatewayInterceptor = Interceptor { chain ->
     var request = chain.request()
     val host = request.url.host
-    val toGateway = host == BackendConfig.EMULATOR_HOST ||
-        host == BackendConfig.DEVICE_HOST ||
-        host == "localhost"
-    if (toGateway && request.header("Host") == null) {
+    val toLocalGateway = host == BackendConfig.EMULATOR_HOST || host == "localhost"
+    if (toLocalGateway && request.header("Host") == null) {
         request = request.newBuilder()
-            .header("Host", BackendConfig.HOST_ALIAS)
+            .header("Host", BackendConfig.DEV_HOST_ALIAS)
             .build()
     }
     chain.proceed(request)

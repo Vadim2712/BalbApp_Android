@@ -310,7 +310,7 @@ fun TestGameScreen(tests: TestsService, onDismiss: () -> Unit) {
                                     scope.launch {
                                         // A failed submit keeps the local estimate.
                                         result = runCatching {
-                                            tests.submitAnswers(def.id, game.answersForSubmit())
+                                            tests.submitAnswers(def.id, def.version, game.answersForSubmit())
                                         }.getOrNull()
                                         submitting = false
                                         showResult = true

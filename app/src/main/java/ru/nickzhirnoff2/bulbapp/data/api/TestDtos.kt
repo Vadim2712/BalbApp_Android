@@ -10,12 +10,18 @@ import ru.nickzhirnoff2.bulbapp.models.TestScaleScore
 import ru.nickzhirnoff2.bulbapp.models.TestSummary
 
 // Tests service (`/api/v1/tests`): the catalog, the definitions and the
-// server-side scoring. Wire shapes mirror the backend `dto` package.
+// server-side scoring. Wire shapes mirror the backend `dto` package. The
+// newer backend adds descriptions, categories, methodology and a preview —
+// the client ignores what it does not render yet (`ignoreUnknownKeys`).
 
 // ---- Requests ----
 
 @Serializable
-data class TestAnswersRequestDto(val answers: List<TestAnswerDto>)
+data class TestAnswersRequestDto(
+    /** Pins the taken version; the backend falls back to the latest one. */
+    @SerialName("test_version") val testVersion: Int? = null,
+    val answers: List<TestAnswerDto>,
+)
 
 @Serializable
 data class TestAnswerDto(
@@ -40,10 +46,17 @@ data class TestsPageDto(
 data class TestSummaryDto(
     val id: Long,
     val title: String,
+    val description: String? = null,
     @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("estimated_minutes") val estimatedMinutes: Int? = null,
     val locale: String? = null,
 ) {
-    fun toModel() = TestSummary(id = id, title = title)
+    fun toModel() = TestSummary(
+        id = id,
+        title = title,
+        description = description,
+        estimatedMinutes = estimatedMinutes,
+    )
 }
 
 @Serializable
@@ -51,10 +64,19 @@ data class TestDto(
     val id: Long,
     val version: Int = 0,
     val title: String,
+    val description: String? = null,
     @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("estimated_minutes") val estimatedMinutes: Int? = null,
     val locale: String? = null,
+    val categories: List<TestCategoryDto> = emptyList(),
     val scales: List<TestScaleDto> = emptyList(),
     val questions: List<TestQuestionDto> = emptyList(),
+)
+
+@Serializable
+data class TestCategoryDto(
+    val id: Long,
+    val title: String,
 )
 
 @Serializable
@@ -70,11 +92,15 @@ data class TestQuestionDto(
     val text: String,
 )
 
-/** The scored attempt; weights are never exposed, scores are server-computed. */
+/**
+ * The scored attempt; weights are never exposed, scores are server-computed.
+ * The new backend embeds a public preview (sources, methodology) — ignored
+ * here until the UI grows into it.
+ */
 @Serializable
 data class TestResultDto(
-    @SerialName("attempt_id") val attemptId: Long,
-    @SerialName("test_id") val testId: Long,
+    @SerialName("attempt_id") val attemptId: Long = 0,
+    @SerialName("test_id") val testId: Long = 0,
     @SerialName("test_version") val testVersion: Int = 0,
     @SerialName("test_title") val testTitle: String,
     val locale: String? = null,
@@ -97,6 +123,9 @@ fun TestDto.toModel() = TestDefinition(
     id = id,
     version = version,
     title = title,
+    description = description,
+    estimatedMinutes = estimatedMinutes,
+    categories = categories.map { it.title },
     questions = questions
         .sortedBy { it.position }
         .map { TestQuestion(id = it.id, text = it.text) },

@@ -34,7 +34,7 @@ interface TestsService {
     suspend fun fetchTest(id: Long): TestDefinition
 
     /** Submits the answer sheet, returns the server-scored result. */
-    suspend fun submitAnswers(testId: Long, answers: List<TestAnswer>): TestResult
+    suspend fun submitAnswers(testId: Long, testVersion: Int?, answers: List<TestAnswer>): TestResult
 }
 
 private interface TestsApi {
@@ -69,8 +69,11 @@ class LiveTestsService(api: ApiClient) : TestsService {
         return apiCall { api.get(id).toModel() }
     }
 
-    override suspend fun submitAnswers(testId: Long, answers: List<TestAnswer>): TestResult {
-        val body = TestAnswersRequestDto(answers.map(TestAnswerDto::from))
+    override suspend fun submitAnswers(testId: Long, testVersion: Int?, answers: List<TestAnswer>): TestResult {
+        val body = TestAnswersRequestDto(
+            testVersion = testVersion?.takeIf { it > 0 },
+            answers = answers.map(TestAnswerDto::from),
+        )
         return apiCall { api.submit(testId, body).toModel() }
     }
 }
@@ -92,7 +95,7 @@ class MockTestsService(private val artificialDelayMs: Long = 300) : TestsService
         return TestDefinition(id = 0, version = 0, title = "", questions = TestQuestion.mocks())
     }
 
-    override suspend fun submitAnswers(testId: Long, answers: List<TestAnswer>): TestResult {
+    override suspend fun submitAnswers(testId: Long, testVersion: Int?, answers: List<TestAnswer>): TestResult {
         delay(artificialDelayMs)
         val score = if (answers.isEmpty()) 50
         else answers.sumOf { localScore(it.value).toDouble() }.toInt() / answers.size

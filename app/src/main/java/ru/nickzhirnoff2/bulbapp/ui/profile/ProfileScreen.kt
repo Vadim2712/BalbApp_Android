@@ -272,8 +272,16 @@ fun ProfileScreen(
             },
             onDismiss = { editingField = null },
         ) { value ->
+            // Instant local feedback, then the server copy wins: on a failure
+            // (e.g. username taken) the local edit simply stays until reload.
             env.updateProfile(username = value)
             editingField = null
+            scope.launch {
+                val updated = runCatching {
+                    env.profileService.updateProfile(username = value)
+                }.getOrNull()
+                if (updated != null) env.profile = updated
+            }
         }
     }
     if (editingField == "email") {

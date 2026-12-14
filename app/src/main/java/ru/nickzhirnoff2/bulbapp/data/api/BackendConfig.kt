@@ -31,22 +31,25 @@ data class ApiErrorResponse(val error: ErrorBody? = null, val message: String? =
 
 /**
  * All services sit behind the Traefik gateway: `auth` — `/api/v1/auth`,
- * truth or dare — `/api/v1/tod`. The development backend runs on the host
- * machine, so the emulator reaches it via 10.0.2.2 and a physical device
- * via the host's LAN IP — both keep the `api.localhost` Host header the
- * gateway routes by (see `gatewayInterceptor`).
+ * truth or dare — `/api/v1/tod`, tests — `/api/v1/tests`. The production
+ * stack is public HTTPS at [PROD_HOST] and serves both the emulator and
+ * physical devices, so that is the default base.
+ *
+ * For local development against the compose stack (`api.localhost`) point
+ * [baseUrl] at the machine: the emulator via 10.0.2.2, a device via
+ * `adb reverse tcp:80 tcp:80` + "localhost" — and keep the `Host` header
+ * override in `gatewayInterceptor`, the gateway routes by it.
  */
 object BackendConfig {
-    const val HOST_ALIAS = "api.localhost"
-    const val EMULATOR_HOST = "10.0.2.2"
+    /** Public production gateway (TLS terminated by Traefik). */
+    const val HOST_ALIAS = "api.balb.app"
 
-    /**
-     * Where a physical device looks for the backend. "localhost" works over
-     * a USB cable with port forwarding: `adb reverse tcp:80 tcp:80` maps the
-     * device's localhost:80 to the host machine. For a Wi-Fi/LAN setup put
-     * the host's LAN IP here instead (ipconfig → Wi-Fi/Ethernet adapter).
-     */
-    const val DEVICE_HOST = "localhost"
+    /** Media (Silo S3) of the production stack; presigned URLs arrive ready. */
+    const val CONTENT_HOST = "content.balb.app"
+
+    // Local development values, unused while baseUrl points at production.
+    const val DEV_HOST_ALIAS = "api.localhost"
+    const val EMULATOR_HOST = "10.0.2.2"
 
     val isEmulator: Boolean by lazy {
         (Build.FINGERPRINT.startsWith("generic") ||
@@ -60,16 +63,17 @@ object BackendConfig {
     }
 
     val baseUrl: String
-        get() = if (isEmulator) "http://$EMULATOR_HOST/api/v1/" else "http://$DEVICE_HOST/api/v1/"
+        get() = "https://$HOST_ALIAS/api/v1/"
 
     /**
-     * Media URLs carry `*.localhost` aliases the phone cannot resolve; they
-     * are pointed at the gateway IP instead. Note: image loads through Coil
-     * carry no `Host: minio.localhost` header, so photo cards resolve only
-     * on the emulator side of the gateway for now.
+     * Production media URLs are absolute presigned links on [CONTENT_HOST] —
+     * they load as-is, no alias rewriting needed. Kept for the local dev
+     * fallback, where media carries `*.localhost` aliases the phone cannot
+     * resolve.
      */
     fun rewriteLocalUrl(url: String): String = when {
-        isEmulator -> url.replace("minio.$HOST_ALIAS", EMULATOR_HOST).replace(HOST_ALIAS, EMULATOR_HOST)
-        else -> url.replace("minio.$HOST_ALIAS", DEVICE_HOST).replace(HOST_ALIAS, DEVICE_HOST)
+        url.contains("localhost") && isEmulator ->
+            url.replace("minio.$DEV_HOST_ALIAS", EMULATOR_HOST).replace(DEV_HOST_ALIAS, EMULATOR_HOST)
+        else -> url
     }
 }
