@@ -17,10 +17,12 @@ data class TestSummary(
     val id: Long,
     val title: String,
     val description: String? = null,
+    /** Presigned production URL; loads as-is through Coil. */
+    val imageUrl: String? = null,
     val estimatedMinutes: Int? = null,
 )
 
-/** An answer to submit: the stick position from -1 (against) to +1 (supportive). */
+/** An answer to submit: the slider position from -1 (disagree) to +1 (agree). */
 data class TestAnswer(
     val questionId: Long,
     val value: Double,
@@ -44,3 +46,33 @@ data class TestResult(
     val overall: Int
         get() = if (scores.isEmpty()) 50 else scores.sumOf { it.score } / scores.size
 }
+
+/** One memorable answer the LLM picked out of the attempt. */
+data class TestReviewObservation(
+    val question: String,
+    val agreement: Double,
+    val contrastQuestion: String,
+    val contrastAgreement: Double,
+)
+
+/** The LLM breakdown of one attempt: a short summary plus notable answers. */
+data class TestReview(
+    val summary: String,
+    val observations: List<TestReviewObservation>,
+)
+
+/** One cross-test axis of the profile assessment, 0..100. */
+data class ProfileAxis(
+    val axis: String,
+    val score: Int,
+    val lowConfidence: Boolean = false,
+)
+
+/** The psychological assessment shown on the profile screen. */
+data class ProfileAssessment(
+    val axes: List<ProfileAxis>,
+    /** The saved AI narrative paragraphs; empty until generated. */
+    val analysisParagraphs: List<String>,
+    /** False when the backend says there is not enough data yet. */
+    val canRegenerate: Boolean = true,
+)

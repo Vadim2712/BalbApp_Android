@@ -55,6 +55,7 @@ data class TestSummaryDto(
         id = id,
         title = title,
         description = description,
+        imageUrl = imageUrl,
         estimatedMinutes = estimatedMinutes,
     )
 }
@@ -139,3 +140,62 @@ fun TestResultDto.toModel() = TestResult(
 )
 
 private fun Double.roundToIntClamped(): Int = this.coerceIn(0.0, 100.0).let { Math.round(it).toInt() }
+
+// ---- Profile assessment and AI review (tests service) ----
+
+/** One profile axis of `GET /tests/me/profile`; only `visible` ones are shown. */
+@Serializable
+data class ProfileAxisDto(
+    val axis: String,
+    val score: Double = 0.0,
+    val level: String? = null,
+    val n: Int = 0,
+    @SerialName("low_confidence") val lowConfidence: Boolean = false,
+    val visible: Boolean = true,
+)
+
+/** Saved AI narrative: the profile screen shows the paragraph texts. */
+@Serializable
+data class NarrativeDto(val paragraphs: List<NarrativeParagraphDto> = emptyList())
+
+@Serializable
+data class NarrativeParagraphDto(val text: String)
+
+@Serializable
+data class ProfileDto(
+    val status: String? = null,
+    val axes: List<ProfileAxisDto> = emptyList(),
+    val explanation: NarrativeDto? = null,
+    @SerialName("pending_tests") val pendingTests: Int = 0,
+)
+
+/** `POST /tests/me/profile/explanation`: either a fresh text or not enough data. */
+@Serializable
+data class ExplanationResultDto(
+    val source: String? = null,
+    val text: NarrativeDto? = null,
+)
+
+/** `POST /tests/me/results/{attempt_id}/review`: the LLM breakdown of one test. */
+@Serializable
+data class TestReviewDto(
+    val locale: String? = null,
+    val summary: String = "",
+    val observations: List<TestReviewObservationDto> = emptyList(),
+)
+
+@Serializable
+data class TestReviewObservationDto(
+    @SerialName("question_id") val questionId: Long = 0,
+    val question: String? = null,
+    @SerialName("agreement_hundredths") val agreementHundredths: Int = 0,
+    val category: String? = null,
+    val contrast: TestReviewContrastDto? = null,
+)
+
+@Serializable
+data class TestReviewContrastDto(
+    @SerialName("question_id") val questionId: Long = 0,
+    val question: String? = null,
+    @SerialName("agreement_hundredths") val agreementHundredths: Int = 0,
+)

@@ -35,14 +35,17 @@ import ru.nickzhirnoff2.bulbapp.core.haptics.Haptics
 import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 import ru.nickzhirnoff2.bulbapp.core.i18n.AppLanguage
 import ru.nickzhirnoff2.bulbapp.core.i18n.AppLanguageHolder
+import kotlinx.coroutines.launch
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
 import ru.nickzhirnoff2.bulbapp.data.LanguageStore
+import ru.nickzhirnoff2.bulbapp.data.ModeStore
 import ru.nickzhirnoff2.bulbapp.ui.i18n.LocalStrings
 import ru.nickzhirnoff2.bulbapp.ui.i18n.stringsFor
 import ru.nickzhirnoff2.bulbapp.ui.auth.AuthFlowScreen
 import ru.nickzhirnoff2.bulbapp.ui.login.LoginScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.game.SpinGameScreen
+import ru.nickzhirnoff2.bulbapp.ui.tests.TestCatalogScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.TestGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.game.TouchGameScreen
 import ru.nickzhirnoff2.bulbapp.ui.mycards.MyCardsScreen
@@ -63,14 +66,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             BulbTheme {
                 val scope = rememberCoroutineScope()
-                // Demo runs without a backend: debug starts in mock mode, the
-                // release build always talks to the live API.
-                var useMockBackend by rememberSaveable { mutableStateOf(BuildConfig.DEBUG) }
-                val environment = remember(useMockBackend) {
-                    if (useMockBackend) {
-                        AppEnvironment.mock(applicationContext, scope)
-                    } else {
+                // The backend is the default mode and the choice persists:
+                // relaunching never silently drops the player back into the
+                // mock demo or logs them out.
+                val modeStore = remember { ModeStore(applicationContext) }
+                var backendMode by remember { mutableStateOf(true) }
+                LaunchedEffect(modeStore) { backendMode = modeStore.load() }
+                val useMockBackend = !backendMode
+                val environment = remember(backendMode) {
+                    if (backendMode) {
                         AppEnvironment.live(applicationContext, scope)
+                    } else {
+                        AppEnvironment.mock(applicationContext, scope)
                     }
                 }
 
@@ -97,7 +104,13 @@ class MainActivity : ComponentActivity() {
                         environment,
                         useMockBackend,
                         languageStore = languageStore,
-                        onToggleMock = { useMockBackend = !useMockBackend },
+                        onToggleMock = {
+                            scope.launch {
+                                val next = !useMockBackend
+                                modeStore.setBackendMode(!next)
+                                backendMode = !next
+                            }
+                        },
                     )
                 }
             }
@@ -144,6 +157,8 @@ private fun AppRoot(
     // The exit animation keeps composing the overlay after the state clears.
     var lastGame by remember { mutableStateOf<Pair<SelectedSpinTouch, ChallengeDeck>?>(null) }
     if (runningGame != null) lastGame = runningGame
+    var testCatalogVisible by remember { mutableStateOf(false) }
+    var currentTestId by remember { mutableStateOf(0L) }
     var testGameVisible by remember { mutableStateOf(false) }
     var lastTestGameVisible by remember { mutableStateOf(false) }
     if (testGameVisible) lastTestGameVisible = true
@@ -160,7 +175,7 @@ private fun AppRoot(
     BackHandler(
         enabled = runningGame != null ||
             myCardsVisible || profileVisible || startGameVisible ||
-            codeNamesVisible || testGameVisible || authFlowVisible,
+            codeNamesVisible || testCatalogVisible || testGameVisible || authFlowVisible,
     ) {
         when {
             runningGame != null -> runningGame = null
@@ -168,7 +183,11 @@ private fun AppRoot(
             profileVisible -> profileVisible = false
             startGameVisible -> startGameVisible = false
             codeNamesVisible -> codeNamesVisible = false
-            testGameVisible -> testGameVisible = false
+            testGameVisible -> {
+                testGameVisible = false
+                testCatalogVisible = true
+            }
+            testCatalogVisible -> testCatalogVisible = false
             authFlowVisible -> authFlowVisible = false
         }
     }
@@ -183,14 +202,30 @@ private fun AppRoot(
                 MainScreen(
                     env = environment,
                     onOpenTruthOrDare = { startGameVisible = true },
-                    onOpenTests = { testGameVisible = true },
+                    onOpenTests = { testCatalogVisible = true },
                     onOpenCodeNames = { codeNamesVisible = true },
                     onOpenProfile = { profileVisible = true },
                     onPlayPack = { mode, deck -> runningGame = mode to deck },
                     // Overlays cover the home screen: pause its animations.
                     isObscured = profileVisible || myCardsVisible || codeNamesVisible ||
-                        startGameVisible || runningGame != null || testGameVisible,
+                        startGameVisible || runningGame != null || testCatalogVisible || testGameVisible,
                 )
+
+                AnimatedVisibility(
+                    visible = testCatalogVisible && !testGameVisible,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                    label = "testCatalog",
+                ) {
+                    TestCatalogScreen(
+                        tests = environment.testsService,
+                        onOpen = { id ->
+                            currentTestId = id
+                            testGameVisible = true
+                        },
+                        onDismiss = { testCatalogVisible = false },
+                    )
+                }
                 AnimatedVisibility(
                     visible = profileVisible,
                     enter = slideInVertically { it } + fadeIn(),
@@ -266,7 +301,11 @@ private fun AppRoot(
                     if (lastTestGameVisible) {
                         TestGameScreen(
                             tests = environment.testsService,
-                            onDismiss = { testGameVisible = false },
+                            testId = currentTestId,
+                            onDismiss = {
+                                testGameVisible = false
+                                testCatalogVisible = true
+                            },
                         )
                     }
                 }

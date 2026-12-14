@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -57,6 +59,7 @@ import ru.nickzhirnoff2.bulbapp.data.api.ApiError
 import ru.nickzhirnoff2.bulbapp.models.Avatar
 import ru.nickzhirnoff2.bulbapp.models.AvatarColor
 import ru.nickzhirnoff2.bulbapp.models.AvatarIcon
+import ru.nickzhirnoff2.bulbapp.models.ProfileAssessment
 import ru.nickzhirnoff2.bulbapp.models.UserProfile
 import ru.nickzhirnoff2.bulbapp.ui.components.AvatarView
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbDialog
@@ -127,6 +130,7 @@ fun ProfileScreen(
                 .padding(top = 51.dp)
                 .clip(RoundedCornerShape(36.dp))
                 .background(bulbColors().backMain)
+                .verticalScroll(rememberScrollState())
                 .then(if (isAvatarPickerVisible) Modifier.blur(7.5.dp) else Modifier)
         ) {
             Row(
@@ -176,6 +180,52 @@ fun ProfileScreen(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) { isAvatarPickerVisible = true },
+                )
+            }
+
+            // The cross-test assessment: visible axes plus the AI narrative.
+            var assessment by remember { mutableStateOf<ProfileAssessment?>(null) }
+            var assessmentBusy by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                assessment = runCatching { env.testsService.fetchProfile() }.getOrNull()
+            }
+            // The profile pipeline tracks the chosen UI language.
+            LaunchedEffect(language) {
+                if (language != AppLanguage.SYSTEM) {
+                    runCatching {
+                        env.testsService.updateLanguage(language.resolve(java.util.Locale.getDefault().language))
+                    }
+                }
+            }
+
+            assessment?.let { assessmentData ->
+                ProfileAssessmentCard(
+                    assessment = assessmentData,
+                    busy = assessmentBusy,
+                    onRefresh = {
+                        if (!assessmentBusy) {
+                            assessmentBusy = true
+                            scope.launch {
+                                val updated = runCatching {
+                                    env.testsService.refreshProfileExplanation()
+                                }.getOrNull()
+                                assessmentBusy = false
+                                if (updated != null) {
+                                    assessment = if (updated.axes.isEmpty()) {
+                                        assessmentData.copy(
+                                            analysisParagraphs = updated.analysisParagraphs,
+                                            canRegenerate = updated.canRegenerate,
+                                        )
+                                    } else {
+                                        updated
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 20.dp, start = 22.dp, end = 22.dp),
                 )
             }
 
@@ -723,6 +773,112 @@ private fun LanguageOption(title: String, isSelected: Boolean, onSelect: () -> U
                 contentDescription = null,
                 tint = StartAccent,
                 modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+
+/** Profile assessment card: the visible axes plus the saved AI narrative. */
+private val assessmentBarColors = listOf(
+    Color(0xFF8A5ACA),
+    Color(0xFF5EA8F5),
+    Color(0xFFB9B9B9),
+    Color(0xFFE0995C),
+    Color(0xFFF2C94C),
+)
+
+@Composable
+private fun ProfileAssessmentCard(
+    assessment: ProfileAssessment,
+    busy: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strings = bulbStrings()
+    val colors = bulbColors()
+    Column(
+        modifier
+            .softDropShadow(cornerRadius = 24.dp, alpha = 0.12f, offsetY = 3.dp, blur = 6.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(colors.card)
+            .glossyInnerShadows(cornerRadius = 24.dp)
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+    ) {
+        if (assessment.axes.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                assessment.axes.forEachIndexed { index, axis ->
+                    val tint = assessmentBarColors[index % assessmentBarColors.size]
+                    Column {
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(
+                                axis.axis,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.text,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                axis.score.toString(),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.text,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.text.copy(alpha = 0.1f)),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(axis.score.coerceIn(0, 100) / 100f)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.6f), tint))),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            strings.aiSection,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.text,
+        )
+        Spacer(Modifier.height(8.dp))
+
+        when {
+            busy -> Text(strings.aiPending, fontSize = 14.sp, lineHeight = 20.sp, color = colors.textSecondary)
+            assessment.analysisParagraphs.isNotEmpty() -> Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                assessment.analysisParagraphs.forEach { paragraph ->
+                    Text(
+                        paragraph,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+            !assessment.canRegenerate -> Text(
+                strings.aiInsufficient,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = colors.textSecondary,
+            )
+            else -> BulbButton(
+                title = strings.aiRequest,
+                height = 44.dp,
+                onClick = onRefresh,
             )
         }
     }
