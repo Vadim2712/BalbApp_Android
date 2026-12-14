@@ -113,7 +113,7 @@ fun TestResultScreen(answers: List<Offset>, result: TestResult? = null, onStartA
     ) {
         Spacer(Modifier.height(48.dp))
         Text(
-            strings.testHeading,
+            result?.testTitle?.takeIf { it.isNotBlank() } ?: strings.testHeading,
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 30.sp,
@@ -137,10 +137,6 @@ fun TestResultScreen(answers: List<Offset>, result: TestResult? = null, onStartA
         Spacer(Modifier.height(26.dp))
         ResultSectionTitle(strings.sectionScales)
         BreakdownCard(breakdown)
-
-        Spacer(Modifier.height(26.dp))
-        ResultSectionTitle(strings.sectionAnalysis)
-        AnalysisCard()
 
         Spacer(Modifier.height(28.dp))
         BulbButton(
@@ -289,21 +285,3 @@ private fun BreakdownCard(breakdown: List<Pair<String, Int>>) {
     }
 }
 
-/** The detailed analysis placeholder — the real text comes from the backend. */
-@Composable
-private fun AnalysisCard() {
-    val colors = bulbColors()
-    Text(
-        bulbStrings().analysisText,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        color = colors.textSecondary,
-        modifier = Modifier
-            .fillMaxWidth()
-            .softDropShadow(cornerRadius = 24.dp, alpha = 0.1f, offsetY = 2.dp, blur = 4.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(colors.card)
-            .glossyInnerShadows(cornerRadius = 24.dp)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-    )
-}

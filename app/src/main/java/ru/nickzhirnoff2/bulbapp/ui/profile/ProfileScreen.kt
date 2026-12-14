@@ -113,12 +113,10 @@ fun ProfileScreen(
     val profile = env.profile
 
     LaunchedEffect(Unit) {
-        if (env.profile == null) {
-            try {
-                env.profile = env.profileService.fetchCurrentProfile()
-            } catch (_: Exception) {
-                // The rows simply stay empty.
-            }
+        try {
+            env.profile = env.profileService.fetchCurrentProfile()
+        } catch (_: Exception) {
+            // The rows simply stay empty.
         }
     }
 
@@ -212,6 +210,7 @@ fun ProfileScreen(
                     ) {
                         scope.launch {
                             runCatching { env.profileService.logout() }
+                            env.profile = null
                             onClose()
                         }
                     }

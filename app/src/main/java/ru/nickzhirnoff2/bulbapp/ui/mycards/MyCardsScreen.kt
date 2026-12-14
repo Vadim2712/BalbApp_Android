@@ -436,6 +436,7 @@ fun CreateCardScreen(
                         image = upload,
                         locale = CardLocale.from(AppLanguageHolder.effectiveTag),
                     )
+                    runCatching { service.submitCard(card.id) }
                 onCreated(card)
             } catch (e: ApiError) {
                 errorMessage = e.displayMessage()

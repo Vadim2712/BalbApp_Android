@@ -43,6 +43,8 @@ object CardLimits {
 interface TruthOrDareService {
     // Own cards
     suspend fun createCard(text: String, type: CardType, image: CardImage?, locale: CardLocale): Card
+    /** Sends the card to moderation (status «на проверке»). */
+    suspend fun submitCard(id: String)
     suspend fun myCards(limit: Int, offset: Int): CardsPage
     suspend fun deleteCard(id: String)
 
@@ -66,6 +68,9 @@ private interface TodApi {
 
     @GET("tod/cards")
     suspend fun myCards(@Query("limit") limit: Int, @Query("offset") offset: Int): CardsPageDto
+
+    @POST("tod/cards/{id}/submit")
+    suspend fun submitCard(@Path("id") id: String)
 
     @DELETE("tod/cards/{id}")
     suspend fun deleteCard(@Path("id") id: String)
@@ -113,6 +118,10 @@ class LiveTruthOrDareService(api: ApiClient) : TruthOrDareService {
         return dto.toModel()
     }
 
+    override suspend fun submitCard(id: String) {
+        apiCall { api.submitCard(id.lowercase()) }
+    }
+
     override suspend fun myCards(limit: Int, offset: Int): CardsPage {
         return apiCall { api.myCards(limit, offset).toModel() }
     }
@@ -152,6 +161,10 @@ class MockTruthOrDareService(private val artificialDelayMs: Long = 300) : TruthO
     override suspend fun createCard(text: String, type: CardType, image: CardImage?, locale: CardLocale): Card {
         delay(artificialDelayMs)
         return Card(type = type, intensity = CardIntensity.PENDING, text = text)
+    }
+
+    override suspend fun submitCard(id: String) {
+        delay(artificialDelayMs)
     }
 
     override suspend fun myCards(limit: Int, offset: Int): CardsPage {
