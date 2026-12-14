@@ -111,7 +111,9 @@ fun ProfileScreen(
     var isAvatarPickerVisible by rememberSaveable { mutableStateOf(false) }
     var resetMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var editingField by remember { mutableStateOf<String?>(null) } // "name" | "email"
-    val avatar by env.avatarStore.avatar.collectAsState()
+    val localAvatar by env.avatarStore.avatar.collectAsState()
+    // The backend avatar index is the source of truth once the profile lands.
+    val avatar = env.profile?.let { Avatar.fromIndex(it.avatarIndex) } ?: localAvatar
     val scope = rememberCoroutineScopeCompat()
     val profile = env.profile
 

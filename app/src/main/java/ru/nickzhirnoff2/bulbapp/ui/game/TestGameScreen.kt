@@ -3,6 +3,12 @@ package ru.nickzhirnoff2.bulbapp.ui.game
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -37,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -47,11 +54,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.pow
 import kotlinx.coroutines.launch
 import ru.nickzhirnoff2.bulbapp.R
-import ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength
 import ru.nickzhirnoff2.bulbapp.core.haptics.LocalHaptics
 import ru.nickzhirnoff2.bulbapp.data.api.ApiError
 import ru.nickzhirnoff2.bulbapp.data.service.TestsService
@@ -265,10 +275,10 @@ fun TestGameScreen(tests: TestsService, testId: Long, onDismiss: () -> Unit) {
 
             Spacer(Modifier.weight(1f))
 
-            DotSliderField(
+            DotJoystickField(
                 value = game.currentAnswer,
                 onValueChange = game::setAnswer,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             )
 
             Spacer(Modifier.height(28.dp))
@@ -382,12 +392,39 @@ fun TestGameScreen(tests: TestsService, testId: Long, onDismiss: () -> Unit) {
  * above names the zone — Disagree … Not sure … Agree.
  */
 @Composable
-fun DotSliderField(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+fun DotJoystickField(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier) {
     val strings = bulbStrings()
-    val colors = bulbColors()
+    val density = LocalDensity.current
+    val simulation = remember { DotFieldSimulation(density.density) }
+    val tickHaptics = remember { DotTouchHaptics() }
     val haptics = LocalHaptics.current
-    var fieldWidth by remember { mutableFloatStateOf(0f) }
-    var fieldHeight by remember { mutableFloatStateOf(0f) }
+    var fieldSize by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+    var frameTick by remember { mutableIntStateOf(0) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    // The simulation advances only while something actually moves; when
+    // settled the loop spins on frames without invalidating the drawing.
+    LaunchedEffect(Unit) {
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { nanos ->
+                val dt = if (lastNanos == 0L) 0f
+                else min((nanos - lastNanos) / 1_000_000_000f, 1f / 30f)
+                lastNanos = nanos
+                if (simulation.isPulling || simulation.isMoving) {
+                    simulation.step(dt)
+                    frameTick++
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(fieldSize) {
+        if (fieldSize.width > 0) {
+            simulation.configure(fieldSize)
+            frameTick++
+        }
+    }
 
     val zone = when {
         value <= -0.6f -> 0
@@ -396,8 +433,6 @@ fun DotSliderField(value: Float, onValueChange: (Float) -> Unit, modifier: Modif
         value < 0.6f -> 3
         else -> 4
     }
-    LaunchedEffect(zone) { haptics.impact(ImpactStrength.LIGHT, 0.4f) }
-
     val zoneLabel = when (zone) {
         0 -> strings.sliderDisagree
         1 -> strings.sliderMostlyDisagree
@@ -405,10 +440,6 @@ fun DotSliderField(value: Float, onValueChange: (Float) -> Unit, modifier: Modif
         3 -> strings.sliderMostlyAgree
         else -> strings.sliderAgree
     }
-
-    // The gesture handlers keep running across recompositions, so they read
-    // the fresh value through a state holder instead of a stale closure.
-    val currentValue = rememberUpdatedState(value)
 
     Column(modifier) {
         Text(
@@ -420,86 +451,246 @@ fun DotSliderField(value: Float, onValueChange: (Float) -> Unit, modifier: Modif
             modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
         )
 
-        val density = LocalDensity.current
-        val knobRadius = with(density) { 44.dp.toPx() }
-        val highlightRadius = with(density) { 64.dp.toPx() }
-
-        Canvas(
+        Box(
             Modifier
                 .fillMaxWidth()
                 .height(196.dp)
-                .onSizeChanged {
-                    fieldWidth = it.width.toFloat()
-                    fieldHeight = it.height.toFloat()
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures { pos ->
-                        if (fieldWidth > 0f) {
-                            val x = pos.x.coerceIn(0f, fieldWidth)
-                            onValueChange((x / fieldWidth) * 2f - 1f)
-                        }
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        if (fieldWidth > 0f) {
-                            val currentX = (currentValue.value + 1f) / 2f * fieldWidth
-                            val x = (currentX + dragAmount.x).coerceIn(0f, fieldWidth)
-                            onValueChange((x / fieldWidth) * 2f - 1f)
-                        }
-                    }
-                }
+                .onSizeChanged { fieldSize = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
         ) {
-            if (fieldWidth <= 0f) return@Canvas
-            val centerY = fieldHeight / 2f
-            val knobX = (value + 1f) / 2f * fieldWidth
-            val dotRadius = 2.6.dp.toPx()
-            val columns = 22
-            val rows = 7
+            val dotColor = if (bulbColors().isDark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f)
+            else androidx.compose.ui.graphics.Color(173f / 255f, 173f / 255f, 173f / 255f, 0.6f)
 
-            val gray = colors.text.copy(alpha = 0.22f)
-            val accent = StartAccent
-
-            for (row in 0 until rows) {
-                val rowOffset = kotlin.math.abs(row - (rows - 1) / 2f) / ((rows - 1) / 2f)
-                val rowY = row * fieldHeight / (rows - 1)
-                for (col in 0..columns) {
-                    val xNorm = col / columns.toFloat() * 2f - 1f
-                    // The hourglass: rows far from the centerline only keep
-                    // their edge dots, like the web field.
-                    val cutoff = rowOffset * rowOffset * 0.85f
-                    if (kotlin.math.abs(xNorm) < cutoff) continue
-
-                    val cx = col / columns.toFloat() * fieldWidth
-                    val cy = rowY
-                    val distance = kotlin.math.hypot((cx - knobX).toDouble(), (cy - centerY).toDouble())
-                    val proximity = (1f - (distance / highlightRadius).toFloat()).coerceIn(0f, 1f)
-
-                    if (proximity > 0f) {
-                        drawCircle(
-                            color = accent.copy(alpha = 0.25f + 0.6f * proximity),
-                            radius = dotRadius * (1f + 1.6f * proximity),
-                            center = Offset(cx, cy),
-                        )
-                    } else {
-                        drawCircle(color = gray, radius = dotRadius, center = Offset(cx, cy))
-                    }
+            Canvas(Modifier.fillMaxSize()) {
+                frameTick
+                for (dot in simulation.dots) {
+                    val stretch = min(dot.displacement / simulation.maxPull, 1f)
+                    drawCircle(
+                        color = dotColor,
+                        radius = simulation.dotDiameterPx * (1f + stretch * 0.45f) / 2f,
+                        center = dot.position,
+                    )
                 }
             }
 
-            // The knob: a white circle with an accent ring, centerline-clamped.
-            drawCircle(
-                color = colors.card,
-                radius = knobRadius,
-                center = Offset(knobX, centerY),
-            )
-            drawCircle(
-                color = accent.copy(alpha = 0.85f),
-                radius = knobRadius,
-                center = Offset(knobX, centerY),
-                style = Stroke(width = 2.dp.toPx()),
+            val center = Offset(fieldSize.width / 2f, fieldSize.height / 2f)
+            val knobRadiusPx = with(density) { KNOB_DIAMETER.toPx() } / 2f
+            val knobSizeDp = KNOB_DIAMETER
+            // Fresh values inside the gesture handlers: pointerInput keeps the
+            // stale capture otherwise.
+            val currentValue = rememberUpdatedState(value)
+            val startValue = remember { mutableFloatStateOf(0f) }
+            val draggedX = remember { mutableFloatStateOf(0f) }
+
+            Box(
+                Modifier
+                    .offset {
+                        // The knob rides the centerline only: x from the value,
+                        // y locked to the middle of the field.
+                        IntOffset(
+                            (center.x + value * simulation.maxDx - knobRadiusPx).roundToInt(),
+                            (center.y - knobRadiusPx).roundToInt(),
+                        )
+                    }
+                    .size(knobSizeDp)
+                    .scale(if (isDragging) 1.06f else 1f)
+                    .softDropShadow(cornerRadius = knobSizeDp / 2, alpha = 0.1f, offsetY = 2.dp, blur = 4.05.dp)
+                    .background(androidx.compose.ui.graphics.Color(248, 248, 248), CircleShape)
+                    .glossyInnerShadows(cornerRadius = knobSizeDp / 2, depth = 2.dp)
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { _ ->
+                                startValue.floatValue = currentValue.value
+                                draggedX.floatValue = 0f
+                                isDragging = true
+                                simulation.isPulling = true
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                draggedX.floatValue += dragAmount.x
+                                if (simulation.maxDx > 0f) {
+                                    val newValue = (startValue.floatValue + draggedX.floatValue / simulation.maxDx)
+                                        .coerceIn(-1f, 1f)
+                                    simulation.knob = Offset(
+                                        simulation.centerX + newValue * simulation.maxDx,
+                                        simulation.centerY,
+                                    )
+                                    onValueChange(newValue)
+                                    tickHaptics.update(haptics, simulation.dotsTouched(simulation.knob))
+                                }
+                            },
+                            onDragEnd = {
+                                isDragging = false
+                                simulation.isPulling = false
+                                tickHaptics.reset()
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                                simulation.isPulling = false
+                                tickHaptics.reset()
+                            },
+                        )
+                    }
             )
         }
+    }
+}
+
+private val KNOB_DIAMETER = 77.dp
+
+/** Tick haptics for the dots the knob edge currently touches. */
+private class DotTouchHaptics {
+    private var touching = setOf<Int>()
+    private var lastFireAt = 0L
+
+    fun update(haptics: ru.nickzhirnoff2.bulbapp.core.haptics.Haptics, current: Set<Int>) {
+        val entered = current.count { it !in touching }
+        touching = current
+        if (entered == 0) return
+        val now = System.currentTimeMillis()
+        if (now - lastFireAt < TICK_MIN_INTERVAL_MS) return
+        lastFireAt = now
+        haptics.impact(ru.nickzhirnoff2.bulbapp.core.haptics.ImpactStrength.LIGHT, 0.4f)
+    }
+
+    fun reset() {
+        touching = emptySet()
+        lastFireAt = 0L
+    }
+
+    private companion object {
+        const val TICK_MIN_INTERVAL_MS = 33L
+    }
+}
+
+/**
+ * Dots on springs — the restored web-style field: an "hourglass on its side"
+ * cloud, the stick rides the centerline and nearby dots are pulled toward it,
+ * released ones spring back.
+ */
+class DotFieldSimulation(private val scale: Float) {
+    class Dot(
+        val rest: Offset,
+        var offsetX: Float = 0f,
+        var offsetY: Float = 0f,
+        var velocityX: Float = 0f,
+        var velocityY: Float = 0f,
+    ) {
+        val position: Offset get() = Offset(rest.x + offsetX, rest.y + offsetY)
+        val displacement: Float get() = hypot(offsetX, offsetY)
+    }
+
+    var dots: List<Dot> = emptyList()
+        private set
+
+    var knob = Offset.Zero
+    var isPulling = false
+
+    val maxPull = MAX_PULL_DP * scale
+    val dotDiameterPx = DOT_DIAMETER_DP * scale
+
+    private var fieldSize = androidx.compose.ui.geometry.Size.Zero
+    val centerX: Float get() = fieldSize.width / 2f
+    val centerY: Float get() = fieldSize.height / 2f
+    private val outerDistance: Float get() = fieldSize.width / 2f - EDGE_INSET_DP * scale
+
+    /** How far the stick may travel sideways, in px: the normalized +-1 span. */
+    val maxDx: Float
+        get() = maxOf(fieldSize.width / 2f - KNOB_DIAMETER.value * scale / 2f - 4f * scale, 0f)
+
+    fun configure(size: androidx.compose.ui.geometry.Size) {
+        if (size == fieldSize || size.width <= 0) return
+        fieldSize = size
+        knob = Offset(centerX, centerY)
+
+        val columnsPerSide = maxOf(1, (outerDistance / (COLUMN_SPACING_DP * scale)).roundToInt())
+        val spacing = outerDistance / columnsPerSide
+
+        val result = mutableListOf<Dot>()
+        for (column in -columnsPerSide..columnsPerSide) {
+            val dx = column * spacing
+            val halfHeight = halfHeightAt(abs(dx))
+            for (row in 0 until ROWS_PER_COLUMN) {
+                val t = row.toFloat() / (ROWS_PER_COLUMN - 1) * 2f - 1f
+                result += Dot(Offset(centerX + dx, centerY + t * halfHeight))
+            }
+        }
+        dots = result
+    }
+
+    /** Concave cloud: narrow in the middle, flaring out toward the screen edges. */
+    fun halfHeightAt(distance: Float): Float {
+        val t = (distance / maxOf(outerDistance, 1f)).coerceIn(0f, 1f)
+        return INNER_HALF_HEIGHT_DP * scale +
+            (OUTER_HALF_HEIGHT_DP - INNER_HALF_HEIGHT_DP) * scale * t.pow(FLARE_EXPONENT)
+    }
+
+    /** Dots the stick edge currently touches; the set is reused per call. */
+    fun dotsTouched(knobPosition: Offset): Set<Int> {
+        val radius = KNOB_DIAMETER.value * scale / 2f + 2f * scale
+        touchedBuffer.clear()
+        dots.forEachIndexed { index, dot ->
+            if (hypot(dot.rest.x - knobPosition.x, dot.rest.y - knobPosition.y) < radius) {
+                touchedBuffer += index
+            }
+        }
+        return touchedBuffer
+    }
+
+    private val touchedBuffer = mutableSetOf<Int>()
+
+    /** Any dot still moving or displaced away from its rest position. */
+    var isMoving = false
+        private set
+
+    fun step(dt: Float) {
+        if (dt <= 0f || dots.isEmpty()) return
+        val substeps = 2
+        val subDt = dt / substeps
+        var moving = isPulling
+        repeat(substeps) {
+            for (index in dots.indices) {
+                val dot = dots[index]
+                val target = if (isPulling) pullOffset(dot.rest) else Offset.Zero
+                val ax = STIFFNESS * (target.x - dot.offsetX) - DAMPING * dot.velocityX
+                val ay = STIFFNESS * (target.y - dot.offsetY) - DAMPING * dot.velocityY
+                dot.velocityX += ax * subDt
+                dot.velocityY += ay * subDt
+                dot.offsetX += dot.velocityX * subDt
+                dot.offsetY += dot.velocityY * subDt
+                if (!moving &&
+                    (abs(dot.velocityX) > 0.5f || abs(dot.velocityY) > 0.5f ||
+                        abs(dot.offsetX) > 0.5f || abs(dot.offsetY) > 0.5f)
+                ) {
+                    moving = true
+                }
+            }
+        }
+        isMoving = moving
+    }
+
+    /** The stick barely moves the dot under it; dots right behind its edge move the most. */
+    private fun pullOffset(rest: Offset): Offset {
+        val dx = knob.x - rest.x
+        val dy = knob.y - rest.y
+        val distance = hypot(dx, dy)
+        if (distance < 0.001f) return Offset.Zero
+        val r = distance / PULL_RADIUS
+        val magnitude = min(maxPull * r * exp(0.5f * (1f - r * r)), distance)
+        return Offset(dx / distance * magnitude, dy / distance * magnitude)
+    }
+
+    private companion object {
+        const val MAX_PULL_DP = 14f
+        const val DOT_DIAMETER_DP = 3.8f
+        const val COLUMN_SPACING_DP = 16.54f
+        const val EDGE_INSET_DP = 6.9f
+        const val ROWS_PER_COLUMN = 5
+        const val OUTER_HALF_HEIGHT_DP = 81.3f
+        const val INNER_HALF_HEIGHT_DP = 32f
+        const val FLARE_EXPONENT = 3.5f
+
+        const val PULL_RADIUS = 48f * 2.625f
+        const val STIFFNESS = 220f
+        const val DAMPING = 16f
     }
 }

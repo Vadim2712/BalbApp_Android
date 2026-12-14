@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.nickzhirnoff2.bulbapp.R
 import ru.nickzhirnoff2.bulbapp.data.AppEnvironment
+import ru.nickzhirnoff2.bulbapp.models.Avatar
 import ru.nickzhirnoff2.bulbapp.ui.game.ChallengeDeck
 import ru.nickzhirnoff2.bulbapp.ui.components.AvatarView
 import ru.nickzhirnoff2.bulbapp.ui.components.BulbDialog
@@ -84,7 +85,9 @@ fun MainScreen(
 ) {
     var comingSoon by remember { mutableStateOf<String?>(null) }
     var packToPlay by remember { mutableStateOf<CommunityPack?>(null) }
-    val avatar by env.avatarStore.avatar.collectAsState()
+    val localAvatar by env.avatarStore.avatar.collectAsState()
+    // The backend avatar index is the source of truth once the profile lands.
+    val avatar = env.profile?.let { Avatar.fromIndex(it.avatarIndex) } ?: localAvatar
     val scroll = rememberScrollState()
     val strings = bulbStrings()
 
