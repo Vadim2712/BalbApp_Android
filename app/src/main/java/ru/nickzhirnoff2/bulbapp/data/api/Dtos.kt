@@ -104,6 +104,7 @@ data class CardResponseDto(
     val text: String,
     @SerialName("media_url") val mediaUrl: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("moderation_status") val moderationStatus: Int? = null,
 ) {
     fun toModel() = Card(
         id = id,
@@ -113,6 +114,7 @@ data class CardResponseDto(
         text = text,
         mediaUrl = mediaUrl,
         createdAt = createdAt,
+        moderationStatus = moderationStatus,
     )
 }
 

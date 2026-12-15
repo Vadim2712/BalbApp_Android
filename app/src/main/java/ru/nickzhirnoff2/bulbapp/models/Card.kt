@@ -15,6 +15,11 @@ data class Card(
     /** Signed MinIO link with a limited time-to-live. */
     val mediaUrl: String? = null,
     val createdAt: String? = null,
+    /**
+     * Backend moderation lifecycle: 1 not_requested, 2 pending, 3 approved,
+     * 4 rejected. Null on the wire (old payload) — then intensity decides.
+     */
+    val moderationStatus: Int? = null,
 ) {
     /** Still under moderation: in games only the author sees it. */
     val isPendingModeration: Boolean
@@ -29,6 +34,12 @@ data class Card(
                 Card(type = CardType.TRUTH, text = s.mockCardTruthVersion),
                 Card(type = CardType.TRUTH, intensity = CardIntensity.PENDING, text = s.mockCardTruthCall),
                 Card(type = CardType.DARE, intensity = CardIntensity.WILD, text = s.mockCardDareQuestions),
+                Card(
+                    type = CardType.TRUTH,
+                    intensity = CardIntensity.PENDING,
+                    moderationStatus = 4,
+                    text = s.mockCardTruthCall,
+                ),
             )
         }
     }

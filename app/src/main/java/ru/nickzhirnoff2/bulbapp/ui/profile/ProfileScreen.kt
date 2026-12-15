@@ -558,7 +558,8 @@ fun AvatarPickerView(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
-                        scope.launch { colorPager.animateScrollToPage(page) }
+                        scope.launch { colorPager.scrollToPage(page) }
+                        selectedColor = colors[page]
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -597,7 +598,8 @@ fun AvatarPickerView(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
-                        scope.launch { iconPager.animateScrollToPage(page) }
+                        scope.launch { iconPager.scrollToPage(page) }
+                        selectedIcon = icons[page]
                     },
                 contentAlignment = Alignment.Center,
             ) {

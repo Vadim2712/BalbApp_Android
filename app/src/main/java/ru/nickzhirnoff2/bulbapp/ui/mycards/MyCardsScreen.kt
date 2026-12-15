@@ -328,7 +328,7 @@ private fun MyCardRow(card: Card, onDelete: () -> Unit, modifier: Modifier = Mod
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TypeChip(card.type)
-                ModerationBadge(card.intensity)
+                ModerationBadge(card)
             }
             Text(
                 card.text,
@@ -371,12 +371,23 @@ private fun TypeChip(type: CardType) {
 }
 
 @Composable
-private fun ModerationBadge(intensity: CardIntensity) {
+private fun ModerationBadge(card: Card) {
     val s = bulbStrings()
-    val label = when (intensity) {
-        CardIntensity.PENDING -> s.onReview
-        CardIntensity.SAFE -> s.badgeSafe
-        CardIntensity.WILD -> s.badgeWild
+    // The moderation lifecycle is the source of truth: approved cards show
+    // their intensity, rejected ones must not linger as "on review".
+    val label = when (card.moderationStatus) {
+        4 -> s.badgeRejected
+        1 -> s.badgeNotSubmitted
+        3 -> when (card.intensity) {
+            CardIntensity.SAFE -> s.badgeSafe
+            CardIntensity.WILD -> s.badgeWild
+            else -> s.badgeSafe
+        }
+        else -> when (card.intensity) {
+            CardIntensity.PENDING -> s.onReview
+            CardIntensity.SAFE -> s.badgeSafe
+            CardIntensity.WILD -> s.badgeWild
+        }
     }
     Text(
         label,

@@ -174,6 +174,8 @@ data class Strings(
     val noCardsYet: String,
     val noCardsHint: String,
     val onReview: String,
+    val badgeRejected: String,
+    val badgeNotSubmitted: String,
     val badgeSafe: String,
     val badgeWild: String,
     val deleteCardTitle: String,
@@ -504,6 +506,8 @@ val enStrings = Strings(
     errRateLimited = "Too many attempts, try again later",
     errServer = "Server error, try again later",
     errRequestFailed = { status -> "Request failed ($status)" },
+    badgeRejected = "rejected",
+    badgeNotSubmitted = "not submitted",
 )
 
 val ruStrings = Strings(
@@ -771,6 +775,8 @@ val ruStrings = Strings(
     errRateLimited = "Слишком много попыток, попробуй позже",
     errServer = "Ошибка сервера, попробуй позже",
     errRequestFailed = { status -> "Ошибка запроса ($status)" },
+    badgeRejected = "отклонено",
+    badgeNotSubmitted = "не отправлена",
 )
 
 /** Strings for the effective language tag ("en"/"ru"). */
